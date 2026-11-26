@@ -1,0 +1,3 @@
+# Entry point so `docker compose up --build` works from the repository root.
+include:
+  - deployment/compose/docker-compose.yml

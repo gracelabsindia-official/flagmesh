@@ -1,0 +1,107 @@
+# FlagMesh stack. Quickest start (creates .env, a local Flagsmith and demo data):
+#   python scripts/quickstart.py up            (or: make up)
+# Plain compose works too:
+#   docker compose up --build                          FlagMesh only (bring your own Flagsmith)
+#   docker compose --profile flagsmith up --build      plus a local Flagsmith on :8000
+#
+# Ports: Flagsmith 8000 Â· FlagMesh API 8080 Â· FlagMesh UI 3000. The marketing website is not
+# part of this stack; it is hosted separately (deployment/docker/website.Dockerfile).
+# Server settings (FLAGMESH_*) come from the repository .env file; see .env.example.
+name: flagmesh
+
+x-backend: &backend
+  build: { context: ../.., dockerfile: deployment/docker/backend.Dockerfile }
+  env_file: [{ path: ../../.env, required: false }]
+  environment: &backend-env
+    FLAGMESH_DATABASE_URL: postgresql+psycopg://flagmesh:${POSTGRES_PASSWORD:-flagmesh}@postgres:5432/flagmesh
+    FLAGMESH_PUBLIC_URL: ${FLAGMESH_PUBLIC_URL:-http://localhost:3000}
+    FLAGMESH_CORS_ORIGINS: '["${FLAGMESH_PUBLIC_URL:-http://localhost:3000}"]'
+    # Email alerts and reports. The default is the local Mailpit inbox below (nothing leaves
+    # this machine); set FLAGMESH_SMTP_* in .env for a real mail server.
+    FLAGMESH_SMTP_HOST: ${FLAGMESH_SMTP_HOST:-mailpit}
+    FLAGMESH_SMTP_PORT: ${FLAGMESH_SMTP_PORT:-1025}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: flagmesh
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-flagmesh}
+      POSTGRES_DB: flagmesh
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flagmesh"]
+      interval: 5s
+      retries: 20
+
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: "no"
+
+  api:
+    <<: *backend
+    ports: ["8080:8000"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    stop_grace_period: 20s
+    restart: unless-stopped
+
+  worker:
+    <<: *backend
+    command: ["python", "worker.py"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    healthcheck: { disable: true }
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  frontend:
+    build: { context: ../.., dockerfile: deployment/docker/frontend.Dockerfile }
+    environment:
+      FLAGMESH_API_URL: http://api:8000
+      # Cookies are Secure in production builds; browsers accept them on http://localhost.
+      FLAGMESH_INSECURE_COOKIES: ${FLAGMESH_INSECURE_COOKIES:-0}
+    ports: ["3000:3000"]
+    depends_on: { api: { condition: service_healthy } }
+    restart: unless-stopped
+
+  # Local mail inbox for email alerts and reports: open http://localhost:8025. Catches every
+  # message; nothing is delivered to the internet.
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports: ["8025:8025"]
+    restart: unless-stopped
+
+  # Local Flagsmith for end-to-end testing. FlagMesh talks to it over the compose network
+  # (FLAGMESH_FLAGSMITH_API_URL=http://flagsmith:8000/api/v1); you open it at localhost:8000.
+  flagsmith-db:
+    profiles: [flagsmith]
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: flagsmith, POSTGRES_PASSWORD: flagsmith, POSTGRES_DB: flagsmith }
+    volumes: [flagsmith-pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U flagsmith"], interval: 5s, retries: 20 }
+
+  flagsmith:
+    profiles: [flagsmith]
+    image: flagsmith/flagsmith:2.287.0
+    environment:
+      DATABASE_URL: postgresql://flagsmith:flagsmith@flagsmith-db:5432/flagsmith
+      DJANGO_SECRET_KEY: ${FLAGSMITH_DJANGO_SECRET_KEY:-local-development-only}
+      DJANGO_ALLOWED_HOSTS: "*"
+      FLAGSMITH_DOMAIN: localhost:8000
+      TASK_RUN_METHOD: SYNCHRONOUSLY
+      ALLOW_REGISTRATION_WITHOUT_INVITE: "true"
+      ENABLE_ADMIN_ACCESS_USER_PASS: "true"
+      PREVENT_SIGNUP: "false"
+    ports: ["8000:8000"]
+    depends_on: { flagsmith-db: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/', timeout=3)\""]
+      interval: 10s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  flagsmith-pgdata:
