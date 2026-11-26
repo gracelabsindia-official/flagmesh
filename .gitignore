@@ -1,0 +1,41 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+*.db
+
+# Node
+node_modules/
+.next/
+dist/
+.astro/
+out/
+coverage/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local Claude settings
+.claude/settings.local.json
+
+# Local quickstart state and credentials
+.flagmesh/
+
+# Local QA screenshots: keep them in assets/screenshots, never in the repo root
+/*.png
+/assets/screenshots/
