@@ -1,0 +1,69 @@
+# Render Blueprint: FlagMesh backend (Postgres, API, worker). The UI is deployed on Vercel from
+# app/frontend; see "Deploy: Render and Vercel" in README.md.
+# Render asks for every `sync: false` value when the Blueprint is first applied.
+
+databases:
+  - name: flagmesh-db
+    databaseName: flagmesh
+    user: flagmesh
+    plan: basic-256mb
+    postgresMajorVersion: "16"
+    ipAllowList: []          # reachable only from Render services in the same region
+
+envVarGroups:
+  - name: flagmesh-shared
+    envVars:
+      - key: FLAGMESH_ENVIRONMENT
+        value: production
+      # Encrypts secrets stored in the database. API and worker must share it; rotating it
+      # invalidates stored secrets.
+      - key: FLAGMESH_SECRET_KEY
+        generateValue: true
+      - key: FLAGMESH_FLAGSMITH_API_URL
+        value: https://api.flagsmith.com/api/v1
+      - key: FLAGMESH_STATUS_WATCH_ENABLED
+        value: "true"
+      - key: FLAGMESH_PASSWORD_LOGIN_ENABLED
+        value: "true"
+
+services:
+  - type: web
+    name: flagmesh-api
+    runtime: docker
+    dockerfilePath: ./deployment/docker/backend.Dockerfile
+    dockerContext: .
+    plan: starter
+    region: oregon
+    healthCheckPath: /api/v1/readyz
+    preDeployCommand: alembic upgrade head
+    buildFilter:
+      paths: [app/backend/**, app/workers/**, deployment/docker/backend.Dockerfile]
+    envVars:
+      - fromGroup: flagmesh-shared
+      - key: FLAGMESH_DATABASE_URL
+        fromDatabase: { name: flagmesh-db, property: connectionString }
+      # The Vercel URL of the UI, e.g. https://flagmesh.vercel.app (links, SSO redirect URIs).
+      - key: FLAGMESH_PUBLIC_URL
+        sync: false
+      # Flagsmith Organisation API key. Server-side only.
+      - key: FLAGMESH_FLAGSMITH_API_KEY
+        sync: false
+
+  - type: worker
+    name: flagmesh-worker
+    runtime: docker
+    dockerfilePath: ./deployment/docker/backend.Dockerfile
+    dockerContext: .
+    dockerCommand: python worker.py
+    plan: starter
+    region: oregon
+    buildFilter:
+      paths: [app/backend/**, app/workers/**, deployment/docker/backend.Dockerfile]
+    envVars:
+      - fromGroup: flagmesh-shared
+      - key: FLAGMESH_DATABASE_URL
+        fromDatabase: { name: flagmesh-db, property: connectionString }
+      - key: FLAGMESH_PUBLIC_URL
+        fromService: { type: web, name: flagmesh-api, envVarKey: FLAGMESH_PUBLIC_URL }
+      - key: FLAGMESH_FLAGSMITH_API_KEY
+        fromService: { type: web, name: flagmesh-api, envVarKey: FLAGMESH_FLAGSMITH_API_KEY }

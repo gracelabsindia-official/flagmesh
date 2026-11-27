@@ -2,6 +2,7 @@
 
 import time
 
+from app.core.config import Settings
 from app.database.base import session_factory
 from app.database.models import AuditEvent
 from app.services import audit
@@ -134,3 +135,10 @@ def test_flagsmith_ui_address():
     assert ui(flagsmith_api_url="http://flagsmith:8000/api/v1") == ""
     assert ui(flagsmith_api_url="http://flagsmith:8000/api/v1",
               flagsmith_ui_url="http://localhost:8000/") == "http://localhost:8000"
+
+
+def test_hosted_postgres_urls_use_psycopg_driver():
+    want = "postgresql+psycopg://u:p@db:5432/fm"
+    for url in ("postgres://u:p@db:5432/fm", "postgresql://u:p@db:5432/fm", want):
+        assert Settings(database_url=url).database_url == want
+    assert Settings(database_url="sqlite:///x.db").database_url == "sqlite:///x.db"

@@ -364,6 +364,31 @@ or any OpenAI-compatible API (OpenAI, Azure OpenAI, a local Ollama). The key is 
 `FLAGMESH_SECRET_KEY` on the server and never sent back to a browser. Only the question and the
 page description go to the provider, not workspace data.
 
+## Deploy: Render and Vercel
+
+The backend (Postgres, API, worker) runs on Render from `render.yaml`; the UI runs on Vercel from
+`app/frontend`. The browser only ever talks to Vercel: the Next.js server calls the API
+server-to-server, so session cookies stay first-party and no CORS setup is needed.
+
+1. **Render.** New, Blueprint, pick this repository. It creates `flagmesh-db` (Postgres 16),
+   `flagmesh-api` (runs `alembic upgrade head` before each deploy, health check
+   `/api/v1/readyz`) and `flagmesh-worker`, with a generated `FLAGMESH_SECRET_KEY` shared by
+   both. Enter `FLAGMESH_FLAGSMITH_API_KEY` when asked; leave `FLAGMESH_PUBLIC_URL` for step 3.
+   Pre-deploy commands and background workers need a paid instance type (`starter`).
+2. **Vercel.** Add New, Project, this repository, **Root Directory** `app/frontend`
+   (framework Next.js is detected; `vercel.json` pins the commands). Environment variable
+   `FLAGMESH_API_URL` = the API's Render URL, e.g. `https://flagmesh-api.onrender.com`. Deploy.
+3. Set `FLAGMESH_PUBLIC_URL` on `flagmesh-api` to the Vercel URL (the worker reads it from
+   there) and redeploy both services. Register `{FLAGMESH_PUBLIC_URL}/auth/sso/callback` with
+   your identity provider if you use SSO.
+4. Create the first workspace and admin from the API service's Render **Shell**:
+   `python -m app.cli bootstrap --workspace acme --name "Acme" --email ops@example.com`
+   (prints a token once), then `python -m app.cli set-password --email ops@example.com`.
+
+Optional settings from `.env.example` (SMTP, OIDC, Cloudflare Radar, Slack) go on
+`flagmesh-api`, and on `flagmesh-worker` too for those the worker uses (SMTP, Slack). Without
+SMTP, email is off and the UI says so. Leave `FLAGMESH_DEMO_ACCOUNTS` empty in production.
+
 ## Repository
 
 | Path             | Contents                                                                                                                                                   |
