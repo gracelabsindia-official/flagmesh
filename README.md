@@ -364,24 +364,39 @@ or any OpenAI-compatible API (OpenAI, Azure OpenAI, a local Ollama). The key is 
 `FLAGMESH_SECRET_KEY` on the server and never sent back to a browser. Only the question and the
 page description go to the provider, not workspace data.
 
-## Deploy: Render and Vercel
+## Deploy: Railway and Vercel
 
-The backend (Postgres, API, worker) runs on Render from `render.yaml`; the UI runs on Vercel from
-`app/frontend`. The browser only ever talks to Vercel: the Next.js server calls the API
-server-to-server, so session cookies stay first-party and no CORS setup is needed.
+The backend (Postgres, API, worker) runs on Railway; the UI runs on Vercel from `app/frontend`.
+The browser only ever talks to Vercel: the Next.js server calls the API server-to-server, so
+session cookies stay first-party and no CORS setup is needed.
 
-1. **Render.** New, Blueprint, pick this repository. It creates `flagmesh-db` (Postgres 16),
-   `flagmesh-api` (runs `alembic upgrade head` before each deploy, health check
-   `/api/v1/readyz`) and `flagmesh-worker`, with a generated `FLAGMESH_SECRET_KEY` shared by
-   both. Enter `FLAGMESH_FLAGSMITH_API_KEY` when asked; leave `FLAGMESH_PUBLIC_URL` for step 3.
-   Pre-deploy commands and background workers need a paid instance type (`starter`).
-2. **Vercel.** Add New, Project, this repository, **Root Directory** `app/frontend`
+1. **Railway project.** New Project, Deploy PostgreSQL. Then add two services from this GitHub
+   repository, `flagmesh-api` and `flagmesh-worker`. In each service's Settings, set
+   **Config-as-code** to `deployment/railway/api.json` or `deployment/railway/worker.json`.
+   The API runs `alembic upgrade head` before each deploy and is health-checked on
+   `/api/v1/readyz`; the worker runs `python worker.py` from the same image.
+2. **Variables on `flagmesh-api`:**
+   - `FLAGMESH_DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (the `postgresql://` URL is
+     rewritten to the psycopg driver)
+   - `FLAGMESH_ENVIRONMENT` = `production`
+   - `FLAGMESH_SECRET_KEY` = output of `python -c "import secrets; print(secrets.token_urlsafe(48))"`
+   - `FLAGMESH_FLAGSMITH_API_KEY` = your Flagsmith Organisation API key
+   - `FLAGMESH_PUBLIC_URL`: set in step 4
+
+   Then Settings, Networking, **Generate Domain** (the API listens on Railway's `PORT`).
+3. **Variables on `flagmesh-worker`**, referencing the API so they stay in step:
+   `FLAGMESH_DATABASE_URL` = `${{Postgres.DATABASE_URL}}`, and
+   `${{flagmesh-api.FLAGMESH_SECRET_KEY}}`, `${{flagmesh-api.FLAGMESH_FLAGSMITH_API_KEY}}`,
+   `${{flagmesh-api.FLAGMESH_PUBLIC_URL}}` for the variables of the same name. The worker needs
+   no domain.
+4. **Vercel.** Add New, Project, this repository, **Root Directory** `app/frontend`
    (framework Next.js is detected; `vercel.json` pins the commands). Environment variable
-   `FLAGMESH_API_URL` = the API's Render URL, e.g. `https://flagmesh-api.onrender.com`. Deploy.
-3. Set `FLAGMESH_PUBLIC_URL` on `flagmesh-api` to the Vercel URL (the worker reads it from
-   there) and redeploy both services. Register `{FLAGMESH_PUBLIC_URL}/auth/sso/callback` with
-   your identity provider if you use SSO.
-4. Create the first workspace and admin from the API service's Render **Shell**:
+   `FLAGMESH_API_URL` = the API's Railway domain, e.g. `https://flagmesh-api.up.railway.app`.
+   Deploy, then set `FLAGMESH_PUBLIC_URL` on `flagmesh-api` to the Vercel URL and redeploy
+   both Railway services. Register `{FLAGMESH_PUBLIC_URL}/auth/sso/callback` with your identity
+   provider if you use SSO.
+5. Create the first workspace and admin from the API service (`railway ssh`, or
+   `railway run` locally):
    `python -m app.cli bootstrap --workspace acme --name "Acme" --email ops@example.com`
    (prints a token once), then `python -m app.cli set-password --email ops@example.com`.
 

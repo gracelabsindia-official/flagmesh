@@ -13,7 +13,7 @@ COPY app/workers/worker.py ./worker.py
 
 RUN useradd --system --uid 10001 flagmesh
 USER flagmesh
-# PORT is set by hosts such as Render; Compose leaves it unset and maps 8000.
+# PORT is set by hosts such as Railway; Compose leaves it unset and maps 8000.
 ENV PORT=8000
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=3s --retries=5 \
