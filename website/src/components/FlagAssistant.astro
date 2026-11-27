@@ -1,0 +1,198 @@
+---
+// FLAG: the website's built-in assistant. Answers come from the knowledge base below and run
+// entirely in the browser. No AI service is called and nothing is sent or stored.
+const flagIcon = `<svg viewBox="0 0 32 32" width="100%" height="100%" aria-hidden="true"><path d="M8 4v25" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M9.5 6.2c4-2 7.2 1.6 11 .4 2-.6 3.4-1.5 4.6-2.4v11.6c-1.2.9-2.6 1.8-4.6 2.4-3.8 1.2-7-2.4-11-.4z" fill="var(--flag-fill, #6431e0)" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="8" cy="4" r="1.9" fill="currentColor"/></svg>`;
+---
+<div class="flag-ai" id="flag-ai">
+  <button class="flag-launch" id="flag-launch" type="button" aria-expanded="false" aria-controls="flag-panel">
+    <span class="flag-logo" set:html={flagIcon} />
+    <span class="flag-launch-text">Ask FLAG</span>
+  </button>
+
+  <section class="flag-panel" id="flag-panel" role="dialog" aria-label="FLAG, the FlagMesh assistant" hidden>
+    <header class="flag-head">
+      <span class="flag-logo flag-logo-lg" set:html={flagIcon} />
+      <div>
+        <strong>FLAG</strong>
+        <small>Answers about FlagMesh. Built in, nothing is sent.</small>
+      </div>
+      <button class="flag-close" id="flag-close" type="button" aria-label="Close FLAG">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </header>
+    <div class="flag-log" id="flag-log" aria-live="polite"></div>
+    <div class="flag-chips" id="flag-chips"></div>
+    <form class="flag-form" id="flag-form">
+      <label class="sr-only" for="flag-input">Ask FLAG a question</label>
+      <input id="flag-input" type="text" autocomplete="off" maxlength="200" placeholder="Ask about FlagMesh..." />
+      <button type="submit" aria-label="Send">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+      </button>
+    </form>
+  </section>
+</div>
+
+<style is:global>
+  .flag-ai { --flag-fill: var(--accent); position: fixed; right: 20px; bottom: 20px; z-index: 50; font-family: "Inter Variable", system-ui, sans-serif; }
+  .flag-ai .flag-logo { display: inline-grid; width: 26px; height: 26px; color: var(--ink); flex: none; }
+  .flag-ai .flag-launch { display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px 0 12px; border-radius: 14px; background: var(--surface); color: var(--text); border: 1.5px solid var(--ink); box-shadow: 0 3px 0 var(--ink); font: 650 .95rem "Inter Variable", sans-serif; cursor: pointer; transition: transform .12s, box-shadow .12s; }
+  .flag-ai .flag-launch:hover { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+  .flag-ai .flag-launch:hover .flag-logo { animation: flag-wave .6s ease-in-out; }
+  .flag-ai .flag-launch:focus-visible, .flag-ai button:focus-visible, .flag-ai input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  @keyframes flag-wave { 30% { transform: rotate(-8deg); } 70% { transform: rotate(5deg); } }
+
+  .flag-ai .flag-panel { position: absolute; right: 0; bottom: 62px; width: min(380px, calc(100vw - 32px)); height: min(560px, calc(100vh - 110px)); display: flex; flex-direction: column; background: var(--surface); color: var(--text); border: 1.5px solid var(--ink); border-radius: 18px; box-shadow: 0 5px 0 var(--ink), 0 30px 60px -30px rgb(40 20 100 / .35); overflow: hidden; }
+  .flag-ai .flag-panel[hidden] { display: none; }
+  .flag-ai .flag-head { display: flex; align-items: center; gap: 10px; padding: 14px 14px 12px 16px; border-bottom: 1px solid var(--border); background: var(--accent-soft); }
+  .flag-ai .flag-logo-lg { width: 32px; height: 32px; }
+  .flag-ai .flag-head strong { display: block; font-size: 1rem; letter-spacing: .06em; }
+  .flag-ai .flag-head small { display: block; font-size: .75rem; color: var(--text-muted); }
+  .flag-ai .flag-close { margin-left: auto; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+  .flag-ai .flag-log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .flag-ai .msg { max-width: 88%; padding: 10px 13px; border-radius: 14px; font-size: .9rem; line-height: 1.5; }
+  .flag-ai .msg p { margin: 0; }
+  .flag-ai .msg p + p, .flag-ai .msg ul { margin-top: 6px; }
+  .flag-ai .msg ul { padding-left: 1.1em; margin-bottom: 0; }
+  .flag-ai .msg a { color: var(--accent); font-weight: 600; }
+  .flag-ai .msg-bot { align-self: flex-start; background: var(--bg); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+  .flag-ai .msg-me { align-self: flex-end; background: var(--accent); color: var(--accent-fg); border-bottom-right-radius: 4px; }
+  .flag-ai .flag-chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 16px 10px; }
+  .flag-ai .flag-chips:empty { display: none; }
+  .flag-ai .flag-chips button { font: 550 .78rem "Inter Variable", sans-serif; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); cursor: pointer; }
+  .flag-ai .flag-chips button:hover { border-color: var(--accent); color: var(--accent); }
+  .flag-ai .flag-form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--border); }
+  .flag-ai .flag-form input { flex: 1; min-width: 0; height: 42px; padding: 0 12px; border-radius: 12px; border: 1.5px solid var(--border-strong); background: var(--bg); color: var(--text); font: 500 .9rem "Inter Variable", sans-serif; }
+  .flag-ai .flag-form button { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 12px; border: 1.5px solid var(--ink); background: var(--accent); color: var(--accent-fg); box-shadow: 0 2px 0 var(--ink); cursor: pointer; }
+  .flag-ai .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (max-width: 560px) { .flag-ai .flag-launch-text { display: none; } .flag-ai .flag-launch { padding: 0 11px; } }
+  @media (prefers-reduced-motion: reduce) { .flag-ai * { animation: none !important; transition: none !important; } }
+</style>
+
+<script>
+  type Entry = { q: string; keys: string[]; a: string };
+  // Answers use simple HTML written here, never user input.
+  const KB: Entry[] = [
+    { q: "What is FlagMesh?", keys: ["what", "flagmesh", "about", "product", "explain", "overview", "do"],
+      a: "<p>FlagMesh keeps your app working when a vendor breaks. When an AI provider, payment service or search cluster fails, it shows which features are affected and switches them to a safe fallback through your Flagsmith feature flags, with an engineer proposing, the incident commander approving and a full audit trail.</p><p><a href='/product/'>See the product</a></p>" },
+    { q: "How does it work?", keys: ["how", "work", "works", "step", "steps", "map", "detect", "respond", "flow", "process"],
+      a: "<p>Three steps:</p><ul><li><b>Map.</b> Record which features depend on which services, and the fallback flag change for each.</li><li><b>Detect.</b> Alerts and Flagsmith Feature Health mark a service degraded.</li><li><b>Respond.</b> FlagMesh works out the blast radius, dry-runs the fallbacks, gets approval, applies the change through Flagsmith and verifies it.</li></ul><p><a href='/how-it-works/'>How it works</a></p>" },
+    { q: "Do I need Flagsmith?", keys: ["flagsmith", "flag", "flags", "feature", "toggle", "launchdarkly", "unleash", "database", "source"],
+      a: "<p>Yes. FlagMesh works with Flagsmith, either Flagsmith Cloud or your own instance. Flagsmith stays the source of truth: FlagMesh changes flags only through Flagsmith's API and never writes to its database. Flagsmith keys stay on the FlagMesh server and never reach a browser.</p>" },
+    { q: "Which alert tools does it connect to?", keys: ["integration", "integrations", "alert", "alerts", "datadog", "pagerduty", "opsgenie", "incident", "grafana", "webhook", "monitoring", "connect", "vendor", "vendors"],
+      a: "<p>Built-in alert intake for <b>Datadog, PagerDuty, Opsgenie, incident.io and Grafana</b>, plus Flagsmith Feature Health. Each has a setup guide on the Integrations page in the app.</p><p><a href='/integrations/'>All integrations</a></p>" },
+    { q: "Can approvals happen in Slack?", keys: ["slack", "chat", "message", "approve", "button"],
+      a: "<p>Yes. Approval requests can be posted to Slack with approve and reject buttons. The Slack user is matched to a FlagMesh account by email, and the same rules apply as in the app: the approver needs the right role, nobody can approve their own change, and every decision is audited. You set it up in Settings, Slack approvals.</p>" },
+    { q: "What about Microsoft Teams?", keys: ["teams", "microsoft", "msteams", "scim", "provisioning", "planned", "roadmap", "future", "next"],
+      a: "<p>Microsoft Teams approvals and SCIM user provisioning are planned, not built yet. Today approvals work in the FlagMesh app and in Slack.</p>" },
+    { q: "Which sign-in options are there?", keys: ["sso", "login", "sign", "signin", "oidc", "entra", "azure", "google", "okta", "auth0", "authentik", "password", "auth", "authentication", "saml"],
+      a: "<p>Single sign-on with <b>Microsoft Entra ID</b>, <b>Google Workspace</b> or any OIDC provider (Okta, Auth0, Authentik and others). An admin sets it up from Settings, Sign-in, with no restart. There are also email and password accounts and API tokens for automation and break-glass access, which keep working if your identity provider is down.</p>" },
+    { q: "Do I need an identity provider?", keys: ["identity", "idp", "provider", "need"],
+      a: "<p>No. Email and password sign-in works with no identity provider at all. If you already use Microsoft Entra ID, Google Workspace or another OIDC provider, an admin can connect it from Settings, Sign-in.</p>" },
+    { q: "Is the demo data real?", keys: ["data", "dataset", "datasets", "real", "outage", "outages", "status", "incidents", "replay", "benchmark", "synthetic"],
+      a: "<p>Yes. FlagMesh watches the public status pages of about 70 vendors live and opens an incident when one posts. For a demo without waiting for an outage, it replays a real past one (OpenAI, Anthropic, Cloudflare, GitHub, Twilio and more), every status update in order. Nothing is invented. See <a href='/#real-data'>Live, and real</a> on the home page.</p>" },
+    { q: "How do approvals work?", keys: ["approval", "approvals", "approver", "review", "second", "person", "self", "four", "eyes", "two"],
+      a: "<p>Every production flag change during an incident is proposed by an engineer and approved by the incident commander, in the app or in Slack. Nobody can approve their own change. FlagMesh dry-runs the change first so the approver sees exactly what will happen, then applies it through Flagsmith and checks the result.</p>" },
+    { q: "What roles are there?", keys: ["role", "roles", "permission", "permissions", "rbac", "owner", "admin", "responder", "engineer", "viewer", "access"],
+      a: "<p>Four roles: <b>Admin</b> (everything, including connections and members), <b>Responder</b> (runs incidents, approves backups), <b>Engineer</b> (maps features to services, proposes backups) and <b>Viewer</b> (read-only). Nobody can approve their own change.</p>" },
+    { q: "Is there an audit log?", keys: ["audit", "log", "logs", "history", "record", "compliance", "auditor", "tamper", "who", "changed"],
+      a: "<p>Yes. Every proposal, approval, flag change and restore goes into a tamper-evident, append-only audit log: who changed which flag, when, and why. You can show it straight to an auditor.</p>" },
+    { q: "What is the blast radius?", keys: ["blast", "radius", "impact", "affected", "dependency", "dependencies", "depends", "graph"],
+      a: "<p>The blast radius is the list of features affected when a service fails, with the dependency path and how confident FlagMesh is. If nothing is declared for a service, it says \"nothing declared\" instead of pretending there is no impact.</p>" },
+    { q: "How do you treat unknown health?", keys: ["unknown", "health", "healthy", "status", "degraded", "evidence"],
+      a: "<p>A service with no evidence shows as <b>unknown</b>, never as healthy. FlagMesh only marks something degraded or healthy when an alert or Feature Health says so.</p>" },
+    { q: "Can I roll changes back?", keys: ["rollback", "roll", "back", "restore", "undo", "revert", "recover", "recovery", "prior"],
+      a: "<p>Yes. FlagMesh records the exact state of every flag before it changes it. When the incident is over you restore them deliberately, with the same approval and audit trail.</p>" },
+    { q: "How do I install it?", keys: ["install", "setup", "start", "started", "quickstart", "docker", "compose", "run", "deploy", "host", "self", "hosted", "kubernetes", "begin"],
+      a: "<p>FlagMesh is self-hosted and runs with Docker Compose. One command starts it with a local Flagsmith and demo data: <code>python scripts/quickstart.py up</code>. To use Flagsmith Cloud or your own Flagsmith, set the API URL and key in <code>.env</code>.</p>" },
+    { q: "Where does my data go?", keys: ["data", "privacy", "private", "secure", "security", "secret", "secrets", "key", "keys", "encrypt", "encrypted", "safe", "gdpr"],
+      a: "<p>FlagMesh runs on your own infrastructure, so your data stays there. Secrets like SSO and Slack credentials are encrypted on the server and never sent back to a browser, and Flagsmith keys never leave the backend. Sessions use an httpOnly cookie.</p>" },
+    { q: "What does it cost?", keys: ["price", "pricing", "cost", "costs", "free", "pay", "plan", "plans", "licence", "license", "apache", "paid"],
+      a: "<p>FlagMesh is self-hosted and licensed under Apache-2.0, so you run it on your own infrastructure at no licence cost.</p>" },
+    { q: "Is it production ready?", keys: ["ready", "production", "version", "stable", "mature", "beta", "v0"],
+      a: "<p>This is v0.1. The core flow (map, detect, approve, apply, audit, restore) is built and tested. Live tests against real SSO providers, Slack and vendor webhooks are still in progress, so try it with your own setup before you rely on it.</p>" },
+    { q: "Is there an assistant in the app?", keys: ["assistant", "ai", "llm", "openai", "anthropic", "claude", "ollama", "gpt", "bot"],
+      a: "<p>Yes. Every page in the app has an <b>Ask</b> button (or Ctrl+/) with built-in answers. An admin can also connect an AI provider: Anthropic, or any OpenAI-compatible API including a local Ollama. Only the question and page description are sent, never workspace data.</p>" },
+    { q: "Can I try it?", keys: ["try", "demo", "trial", "test", "play", "example", "see"],
+      a: "<p>Watch the <a href='/#try'>outage walkthrough</a> on the home page, or take the 60-second <a href='/#readiness'>outage readiness check</a>. For the real thing, the quick start sets everything up locally with demo data.</p>" },
+    { q: "Who are you?", keys: ["who", "you", "flag", "name", "hello", "hi", "hey"],
+      a: "<p>I'm FLAG, the FlagMesh website assistant. My answers are built into this page, so nothing you type is sent anywhere or stored.</p>" },
+  ];
+  const STARTERS = ["What is FlagMesh?", "How does it work?", "Which alert tools does it connect to?", "Do I need an identity provider?"];
+  const STOP = new Set(["the", "a", "an", "is", "it", "to", "of", "and", "or", "i", "my", "me", "can", "does", "do", "with", "for", "in", "on", "there", "are", "be", "this", "that", "your", "we", "our"]);
+
+  const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9.\s]/g, " ").split(/\s+/).map((w) => w.replace(/\.$/, "")).filter((w) => w && !STOP.has(w));
+  const stem = (w: string) => (w.length > 4 ? w.replace(/(ing|ed|es|s)$/, "") : w);
+
+  function answer(text: string): Entry | null {
+    const exact = KB.find((e) => e.q.toLowerCase() === text.trim().toLowerCase());
+    if (exact) return exact;
+    const ws = words(text).map(stem);
+    let best: Entry | null = null, top = 0;
+    for (const e of KB) {
+      const keys = new Set(e.keys.map(stem));
+      const qWords = new Set(words(e.q).map(stem));
+      let score = 0;
+      for (const w of ws) score += keys.has(w) ? 2 : qWords.has(w) ? 1 : 0;
+      if (score > top) { top = score; best = e; }
+    }
+    return top >= 2 ? best : null;
+  }
+
+  const root = document.getElementById("flag-ai")!;
+  const launch = document.getElementById("flag-launch") as HTMLButtonElement;
+  const panel = document.getElementById("flag-panel")!;
+  const log = document.getElementById("flag-log")!;
+  const chips = document.getElementById("flag-chips")!;
+  const form = document.getElementById("flag-form") as HTMLFormElement;
+  const input = document.getElementById("flag-input") as HTMLInputElement;
+
+  function say(html: string, who: "bot" | "me") {
+    const div = document.createElement("div");
+    div.className = `msg msg-${who}`;
+    if (who === "me") div.textContent = html; else div.innerHTML = html;
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+  }
+  function setChips(list: string[]) {
+    chips.innerHTML = "";
+    for (const q of list) {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = q;
+      b.addEventListener("click", () => ask(q));
+      chips.appendChild(b);
+    }
+  }
+  function ask(q: string) {
+    say(q, "me");
+    const hit = answer(q);
+    if (hit) {
+      say(hit.a, "bot");
+      setChips(KB.filter((e) => e !== hit && e.q !== "Who are you?").sort(() => Math.random() - .5).slice(0, 3).map((e) => e.q));
+    } else {
+      say("<p>I don't have an answer for that yet. I know about how FlagMesh works, Flagsmith, alert integrations, sign-in, Slack approvals, roles, audit, data and setup. Try one of these:</p>", "bot");
+      setChips(STARTERS);
+    }
+  }
+  function toggle(open: boolean) {
+    panel.hidden = !open;
+    launch.setAttribute("aria-expanded", String(open));
+    if (open) {
+      if (!log.childElementCount) {
+        say("<p>Hi, I'm <b>FLAG</b>. Ask me anything about FlagMesh: how it works, integrations, sign-in, approvals or setup.</p>", "bot");
+        setChips(STARTERS);
+      }
+      input.focus();
+    } else launch.focus();
+  }
+
+  launch.addEventListener("click", () => toggle(panel.hidden));
+  document.getElementById("flag-close")!.addEventListener("click", () => toggle(false));
+  root.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) toggle(false); });
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = input.value.trim();
+    if (!q) return;
+    input.value = "";
+    ask(q);
+  });
+</script>

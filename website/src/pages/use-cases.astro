@@ -1,0 +1,98 @@
+---
+import PixelLandscape from "../components/PixelLandscape.astro";
+import Base from "../layouts/Base.astro";
+import "../styles/pages.css";
+import { GET_STARTED_URL } from "../site";
+
+type Case = { id: string; icon: string; tag: string; title: string; problem: string; fix: string; limit: string; sources?: [string, string][] };
+const cases: Case[] = [
+  {
+    id: "ai", icon: "M12 3l2.5 5.5L20 11l-5.5 2.5L12 19l-2.5-5.5L4 11l5.5-2.5z", tag: "AI provider",
+    title: "Your AI provider has a security incident",
+    problem: "A key you gave your inference provider is exposed. Without a map, teams switch off far more than they need to, just to be safe.",
+    fix: "Mark the provider as compromised. FlagMesh lists every feature that calls it, which ones can switch to a second provider with a Flagsmith variation, and which have no backup at all.",
+    limit: "It can't detect the exposure, rotate keys the vendor holds, or tell you what data was accessed.",
+    sources: [["Cursor", "https://cursor.com/blog/security-incident-update"], ["Fireworks", "https://fireworks.ai/security-bulletins"]],
+  },
+  {
+    id: "payments", icon: "M3 7h18v10H3zM3 11h18", tag: "Payments",
+    title: "Your payment provider slows down",
+    problem: "Checkout relies on a payment provider two steps away. Latency climbs and orders start failing.",
+    fix: "An alert tagged with the provider opens an incident. After approval, checkout switches to queueing orders for later capture, and switches back only once the provider is seen healthy again.",
+    limit: "Your code needs the queue-for-later path already built and behind a flag.",
+  },
+  {
+    id: "cloud", icon: "M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1 0 8z", tag: "Cloud region",
+    title: "A cloud region or shared service fails",
+    problem: "One shared service goes down and the failure spreads to many products at once. Teams end up with all-or-nothing choices.",
+    fix: "Because each feature is mapped to the regions and services it uses, you pick a degraded mode per feature instead of turning everything off.",
+    limit: "If the same region hosts FlagMesh or Flagsmith, they go down too. Run them somewhere else.",
+    sources: [["AWS", "https://aws.amazon.com/message/101925/"], ["Cloudflare", "https://blog.cloudflare.com/18-november-2025-outage/"]],
+  },
+  {
+    id: "identity", icon: "M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z", tag: "Sign-in",
+    title: "Your sign-in provider is down",
+    problem: "The people who need to respond can't sign in to the tools they need.",
+    fix: "Break-glass tokens work without any outside sign-in provider. They can only do incident work, and every use is recorded.",
+    limit: "Store break-glass tokens somewhere you can reach during an outage, and rotate them.",
+  },
+  {
+    id: "scripts", icon: "M8 8l-4 4 4 4M16 8l4 4-4 4", tag: "Third-party scripts",
+    title: "A third-party script misbehaves",
+    problem: "Analytics, support or experiment scripts run inside your product. When one breaks, it breaks your pages too.",
+    fix: "Register the script as a service. You see which features load it and switch those off behind a flag while the vendor fixes it.",
+    limit: "The features must load the script behind a flag in the first place.",
+  },
+];
+---
+<Base title="Use cases" description="Where FlagMesh helps: AI provider incidents, payment slowdowns, cloud region failures, sign-in outages and misbehaving third-party scripts.">
+  <section class="wrap page-hero center">
+    <span class="eyebrow">Use cases</span>
+    <h1>Built for the day<br />a vendor lets you down.</h1>
+    <p class="lead">Five situations FlagMesh is designed for, drawn from public incident reports. None of the companies named use FlagMesh. The links show the problem, not proof of a result.</p>
+    <nav class="chips center-row" aria-label="Jump to a use case">
+      {cases.map((c) => <a class="chip" href={`#${c.id}`}>{c.tag}</a>)}
+    </nav>
+  </section>
+
+  <section class="wrap uc-list">
+    {cases.map((c, i) => (
+      <article class="uc" id={c.id}>
+        <header class="uc-head">
+          <span class="uc-num">{String(i + 1).padStart(2, "0")}</span>
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={c.icon} /></svg>
+          <span class="uc-tag">{c.tag}</span>
+        </header>
+        <h2>{c.title}</h2>
+        <div class="uc-cols">
+          <div><h3><span class="status s-unavailable">What goes wrong</span></h3><p>{c.problem}</p></div>
+          <div><h3><span class="status s-healthy">With FlagMesh</span></h3><p>{c.fix}</p></div>
+          <div><h3><span class="status s-unknown">Limits</span></h3><p>{c.limit}</p></div>
+        </div>
+        {c.sources && (
+          <p class="uc-src subtle">Sources: {c.sources.map(([n, u], j) => <>{j > 0 && ", "}<a href={u} rel="noopener">{n}</a></>)}</p>
+        )}
+      </article>
+    ))}
+  </section>
+
+  <section class="section">
+    <div class="wrap grid g2">
+      <div class="card">
+        <span class="eyebrow">Not a fit</span>
+        <h2>Where FlagMesh won't help</h2>
+        <ul class="ticks no">
+          <li>Failures below your app, like a security agent crashing machines.</li>
+          <li>Features with no flag around the service they use, or no backup in code.</li>
+          <li>Replacing your paging, monitoring or incident tools. FlagMesh works alongside them.</li>
+        </ul>
+      </div>
+      <div class="card final-card">
+        <h2>Map one feature this week.</h2>
+        <p class="muted">Pick the service that would hurt most if it went down. Map the features that use it and the backup for each.</p>
+        <div class="actions"><a class="btn btn-primary" href={GET_STARTED_URL}>Get started</a><a class="btn btn-secondary" href="/how-it-works/">How it works</a></div>
+        <PixelLandscape />
+      </div>
+    </div>
+  </section>
+</Base>

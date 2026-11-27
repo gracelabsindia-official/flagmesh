@@ -1,0 +1,50 @@
+---
+import "@fontsource-variable/inter";
+import "@fontsource-variable/jetbrains-mono";
+import "@fontsource-variable/newsreader";
+import "../styles/site.css";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import FlagAssistant from "../components/FlagAssistant.astro";
+
+interface Props { title: string; description: string }
+const { title, description } = Astro.props;
+const fullTitle = title === "FlagMesh" ? "FlagMesh: keep your app working when a vendor breaks" : `${title} · FlagMesh`;
+---
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      try {
+        const t = localStorage.getItem("fm-theme");
+        if (t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.dataset.theme = "dark";
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <Header />
+    <main id="main" tabindex="-1"><slot /></main>
+    <Footer />
+    <button class="to-top" id="to-top" type="button" aria-label="Back to top" hidden>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+    </button>
+    <FlagAssistant />
+    <script>
+      const top = document.getElementById("to-top");
+      const show = () => { if (top) top.hidden = window.scrollY < 600; };
+      addEventListener("scroll", show, { passive: true });
+      show();
+      top?.addEventListener("click", () => {
+        const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        window.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" });
+        document.getElementById("main")?.focus({ preventScroll: true });
+      });
+    </script>
+  </body>
+</html>

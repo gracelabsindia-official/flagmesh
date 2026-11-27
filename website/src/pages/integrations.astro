@@ -1,0 +1,118 @@
+---
+import Base from "../layouts/Base.astro";
+import "../styles/pages.css";
+
+// [logo, name, category, what it does, status]
+const items = [
+  ["flag", "Flagsmith", "Feature flags", "Reads your flags, switches them after approval and checks the change worked.", "built"],
+  ["health", "Flagsmith Feature Health", "Feature flags", "Marks a feature unhealthy in Flagsmith while the service it uses is down.", "untested"],
+  ["datadog", "Datadog", "Alerts", "Monitor alerts and recoveries open and update incidents.", "built"],
+  ["grafana", "Grafana", "Alerts", "Grafana alerting sends straight to FlagMesh.", "built"],
+  ["prometheus", "Prometheus Alertmanager", "Alerts", "Webhook receiver. Alerts carry a flagmesh_resource label.", "built"],
+  ["pagerduty", "PagerDuty", "On-call", "Triggered and resolved incidents come in as alerts.", "built"],
+  ["opsgenie", "Opsgenie", "On-call", "Created and closed alerts open and resolve alerts.", "built"],
+  ["incident_io", "incident.io", "On-call", "Declared incidents show up with what they affect.", "built"],
+  ["webhook", "Signed webhook", "Alerts", "Signed JSON from status pages, scripts or any other tool.", "built"],
+  ["slack", "Slack", "Approvals", "Approve or reject a fix from a channel, with the same rules as the app.", "built"],
+  ["microsoft-teams", "Microsoft Teams", "Approvals", "Approve or reject a fix from a Teams channel.", "planned"],
+  ["microsoft", "Microsoft Entra ID", "Sign-in", "Single sign-on, set up from Settings. No restart.", "built"],
+  ["google", "Google Workspace", "Sign-in", "Single sign-on, set up from Settings. No restart.", "built"],
+  ["okta", "Okta", "Sign-in", "Single sign-on through OpenID Connect.", "built"],
+  ["oidc", "Any OIDC provider", "Sign-in", "Paste an issuer URL, client ID and secret. Works with any standard OpenID Connect provider.", "built"],
+  ["scim", "SCIM provisioning", "Sign-in", "Add and remove members from your identity provider.", "planned"],
+];
+const cats = ["All", ...new Set(items.map((i) => i[2]))];
+const badge = {
+  built: ["s-healthy", "Built in"],
+  untested: ["s-degraded", "Built in, not tested live"],
+  planned: ["s-unknown", "Planned"],
+} as Record<string, [string, string]>;
+---
+<Base title="Integrations" description="FlagMesh works with Flagsmith, Datadog, PagerDuty, Opsgenie, incident.io, Grafana, Prometheus, Slack and your sign-in provider.">
+  <section class="wrap page-hero center">
+    <span class="eyebrow">Integrations</span>
+    <h1>Plugs into the tools<br />you already use.</h1>
+    <p class="lead">Alerts come in from monitoring and on-call tools. Fixes go out to Flagsmith once a teammate approves. Keys and secrets stay on your server.</p>
+  </section>
+
+  <section class="wrap" aria-label="Integration catalogue">
+    <div class="int-bar">
+      <div class="chips" role="group" aria-label="Filter by category">
+        {cats.map((c, i) => <button type="button" class="chip" data-cat={c} aria-pressed={i === 0 ? "true" : "false"}>{c}</button>)}
+      </div>
+      <label class="int-search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <span class="sr-only">Search integrations</span>
+        <input id="int-q" type="search" placeholder="Search integrations" autocomplete="off" />
+      </label>
+    </div>
+    <p class="subtle int-count" id="int-count" aria-live="polite">{items.length} integrations</p>
+    <div class="int-grid" id="int-grid">
+      {items.map(([logo, name, cat, what, status]) => (
+        <article class="int-card" data-cat={cat} data-q={`${name} ${cat} ${what}`.toLowerCase()}>
+          <div class="int-logo"><img src={`/integrations/${logo}.svg`} alt="" width="34" height="34" loading="lazy" /></div>
+          <h2>{name}</h2>
+          <p>{what}</p>
+          <div class="int-foot"><small>{cat}</small><span class={`status ${badge[status][0]}`}>{badge[status][1]}</span></div>
+        </article>
+      ))}
+    </div>
+    <p class="int-empty muted" id="int-empty" hidden>No integration matches. A signed webhook can send alerts from almost anything.</p>
+  </section>
+
+  <section class="section">
+    <div class="wrap grid g2">
+      <div class="card">
+        <span class="eyebrow">Alertmanager</span>
+        <h2>Add FlagMesh as a receiver</h2>
+        <p class="muted">Use the workspace intake secret as a bearer token. Alerts for services FlagMesh doesn't know are accepted and reported as ignored.</p>
+<pre>receivers:
+  - name: flagmesh
+    webhook_configs:
+      - url: https://flagmesh.internal/api/v1/intake/alertmanager/acme
+        http_config:
+          authorization:
+            credentials_file: /etc/alertmanager/flagmesh-intake</pre>
+      </div>
+      <div class="card">
+        <span class="eyebrow">Signed webhook</span>
+        <h2>Send from anything else</h2>
+        <p class="muted">Sign <code>timestamp + "." + body</code> with the intake secret. Requests older than five minutes are rejected.</p>
+<pre>{`POST /api/v1/intake/webhook/acme
+X-FlagMesh-Timestamp: 1763546400
+X-FlagMesh-Signature: sha256=<hex hmac>
+
+{"fingerprint": "psp-latency", "resource_key": "payments-psp",
+ "status": "firing", "severity": "high",
+ "summary": "PSP p99 latency above 4s"}`}</pre>
+      </div>
+    </div>
+  </section>
+</Base>
+<script>
+  const chips = [...document.querySelectorAll<HTMLButtonElement>(".chip")];
+  const cards = [...document.querySelectorAll<HTMLElement>(".int-card")];
+  const q = document.getElementById("int-q") as HTMLInputElement | null;
+  const count = document.getElementById("int-count");
+  const empty = document.getElementById("int-empty");
+  let cat = "All";
+  const apply = () => {
+    const term = (q?.value ?? "").trim().toLowerCase();
+    let shown = 0;
+    for (const c of cards) {
+      const ok = (cat === "All" || c.dataset.cat === cat) && (!term || (c.dataset.q ?? "").includes(term));
+      c.hidden = !ok;
+      if (ok) shown++;
+    }
+    if (count) count.textContent = `${shown} integration${shown === 1 ? "" : "s"}`;
+    if (empty) empty.hidden = shown > 0;
+  };
+  for (const chip of chips) {
+    chip.addEventListener("click", () => {
+      cat = chip.dataset.cat ?? "All";
+      for (const c of chips) c.setAttribute("aria-pressed", String(c === chip));
+      apply();
+    });
+  }
+  q?.addEventListener("input", apply);
+</script>

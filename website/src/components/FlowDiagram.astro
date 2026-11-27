@@ -1,0 +1,138 @@
+---
+// Layered "how it fits" diagram: alerts in, FlagMesh in the middle, Flagsmith out.
+// Animated with a scripted example on loop; labelled as an illustration.
+const sources = [
+  ["datadog", "Datadog"], ["pagerduty", "PagerDuty"], ["grafana", "Grafana"],
+  ["prometheus", "Prometheus"], ["opsgenie", "Opsgenie"], ["incident_io", "incident.io"],
+];
+const layers = [
+  ["Spot", [["match", "Alert matched to a service"], ["impact", "What it affects"], ["unknown", "Unknown stays unknown"]]],
+  ["Decide", [["plan", "Backup plan"], ["dry", "Dry run"], ["approve", "Teammate approves"], ["glass", "Break-glass"]]],
+  ["Act", [["apply", "Switch flags"], ["check", "Check it worked"], ["recover", "Switch back later"], ["audit", "Audit log"]]],
+] as const;
+const flags = [["ai_provider", "main"], ["help_bot", "on"], ["payment_provider", "main"], ["search_mode", "smart"]];
+---
+<figure class="fd" id="fd" aria-label="Illustration: alerts come in, FlagMesh decides, Flagsmith flags change">
+  <div class="fd-tray">
+    <div class="fd-chips">
+      {sources.map(([logo, name]) => <span class="fd-chip" data-src={logo}><img src={`/integrations/${logo}.svg`} alt="" width="14" height="14" />{name}</span>)}
+    </div>
+    <span class="fd-chip fd-side">Signed webhook</span>
+  </div>
+  <div class="fd-links" aria-hidden="true">{[0, 1, 2, 3].map(() => <span><i></i><i></i></span>)}</div>
+  <div class="fd-core">
+    {layers.map(([name, items]) => (
+      <div class="fd-layer">
+        <span class="fd-name">{name}</span>
+        <div class="fd-items">{items.map(([id, label]) => <span class="fd-box" data-step={id}>{label}</span>)}</div>
+      </div>
+    ))}
+    <div class="fd-foot"><span>FlagMesh · runs on your servers</span><span class="fd-caption" id="fd-caption">Watching your services</span></div>
+  </div>
+  <div class="fd-mid"><span>approved changes go to Flagsmith</span></div>
+  <div class="fd-bottom">
+    <div class="fd-group">
+      <span class="fd-gname">Flagsmith flags</span>
+      <div class="fd-flags">{flags.map(([k, v]) => <code data-flag={k}>{k}: <b>{v}</b></code>)}</div>
+    </div>
+    <div class="fd-group fd-small">
+      <span class="fd-gname">Your team signs in with</span>
+      <div class="fd-logos">{["microsoft", "google", "okta"].map((l) => <img src={`/integrations/${l}.svg`} alt="" width="22" height="22" />)}</div>
+    </div>
+  </div>
+  <figcaption>Illustration of one incident. Plays on a loop.</figcaption>
+</figure>
+
+<style is:global>
+  .fd { margin: 64px auto 0; max-width: 1080px; text-align: left; font-size: .88rem; }
+  .fd-tray { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface-2); }
+  .fd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fd-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; font-weight: 500; transition: all .3s; }
+  .fd-chip.on { border-color: var(--unavailable); background: var(--unavailable-soft); color: var(--unavailable); box-shadow: 0 0 0 3px color-mix(in srgb, var(--unavailable) 22%, transparent); }
+  .fd-side { color: var(--text-muted); }
+  .fd-links { display: grid; grid-template-columns: repeat(4, 1fr); height: 46px; }
+  .fd-links span { display: flex; justify-content: center; gap: 8px; }
+  .fd-links i { width: 0; border-left: 1.5px dashed var(--border-strong); position: relative; overflow: visible; }
+  .fd-links i::after { content: ""; position: absolute; left: -3.5px; top: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); opacity: 0; }
+  .fd.flow .fd-links span:first-child i:first-child::after { animation: drop 1s ease-in forwards; }
+  .fd-links i:nth-child(2)::after { animation: none; }
+  @keyframes drop { 0% { top: 0; opacity: 1; } 100% { top: 40px; opacity: 0; } }
+  .fd-core { border: 1.5px solid var(--ink); border-radius: 8px; background: color-mix(in srgb, var(--accent) 9%, var(--surface)); padding: 14px; display: grid; gap: 10px; }
+  .fd-layer { display: grid; grid-template-columns: 90px 1fr; gap: 12px; align-items: center; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); border-radius: 6px; padding: 10px; }
+  .fd-name { font: 500 .72rem/1.2 "JetBrains Mono Variable", monospace; text-transform: uppercase; letter-spacing: .1em; color: var(--text-muted); }
+  .fd-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  .fd-box { background: var(--surface); border: 1px solid var(--ink); border-radius: 5px; padding: 8px 10px; font-weight: 500; transition: all .35s; }
+  .fd-box.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 3px 0 var(--ink); }
+  .fd-box.done { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+  .fd-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 4px 4px 0; font: 500 .74rem/1.4 "JetBrains Mono Variable", monospace; text-transform: uppercase; letter-spacing: .1em; color: var(--text-muted); }
+  .fd-caption { text-transform: none; letter-spacing: 0; color: var(--ink); font-weight: 600; }
+  .fd-mid { display: grid; place-items: center; height: 64px; position: relative; }
+  .fd-mid::before { content: ""; position: absolute; inset: 8px 15%; background: repeating-linear-gradient(0deg, var(--border) 0 1px, transparent 1px 5px); }
+  .fd-mid span { position: relative; background: var(--bg); border: 1px solid var(--border-strong); border-radius: 6px; padding: 5px 12px; font: 500 .72rem/1 "JetBrains Mono Variable", monospace; text-transform: uppercase; letter-spacing: .1em; color: var(--text-muted); }
+  .fd-bottom { display: grid; grid-template-columns: 1fr auto; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface-2); }
+  .fd-group { padding: 12px 14px; display: grid; gap: 8px; }
+  .fd-small { border-left: 1px solid var(--border-strong); }
+  .fd-gname { font: 500 .72rem/1 "JetBrains Mono Variable", monospace; text-transform: uppercase; letter-spacing: .1em; color: var(--text-muted); }
+  .fd-flags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fd-flags code { background: var(--surface); border: 1px solid var(--border-strong); border-radius: 5px; padding: 4px 8px; transition: all .35s; }
+  .fd-flags code.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+  .fd-flags code.on b { color: var(--accent); }
+  .fd-logos { display: flex; gap: 8px; }
+  .fd-logos img { background: #fff; border: 1px solid var(--border-strong); border-radius: 6px; padding: 5px; width: 34px; height: 34px; }
+  .fd figcaption { text-align: center; color: var(--text-subtle); font-size: .78rem; margin-top: 12px; }
+  @media (max-width: 760px) {
+    .fd-layer { grid-template-columns: 1fr; }
+    .fd-bottom { grid-template-columns: 1fr; }
+    .fd-small { border-left: 0; border-top: 1px solid var(--border-strong); }
+    .fd-links { height: 30px; }
+  }
+</style>
+
+<script>
+  const fd = document.getElementById("fd")!;
+  const cap = document.getElementById("fd-caption")!;
+  const q = <T extends Element>(s: string) => fd.querySelector<T>(s);
+  type Beat = [number, () => void];
+  const ORIGINAL: Record<string, string> = {};
+  fd.querySelectorAll<HTMLElement>("[data-flag]").forEach((el) => { ORIGINAL[el.dataset.flag!] = el.querySelector("b")!.textContent!; });
+
+  function reset() {
+    fd.classList.remove("flow");
+    fd.querySelectorAll(".on, .done").forEach((el) => el.classList.remove("on", "done"));
+    fd.querySelectorAll<HTMLElement>("[data-flag]").forEach((el) => { el.querySelector("b")!.textContent = ORIGINAL[el.dataset.flag!]; });
+    cap.textContent = "Watching your services";
+  }
+  function step(id: string, text: string) {
+    fd.querySelectorAll(".fd-box.on").forEach((el) => { el.classList.remove("on"); el.classList.add("done"); });
+    q(`[data-step="${id}"]`)?.classList.add("on");
+    cap.textContent = text;
+  }
+  function flip(flag: string, to: string) {
+    const el = q<HTMLElement>(`[data-flag="${flag}"]`);
+    if (!el) return;
+    el.classList.add("on");
+    el.querySelector("b")!.textContent = to;
+  }
+  const beats: Beat[] = [
+    [600, () => { q('[data-src="datadog"]')?.classList.add("on"); fd.classList.add("flow"); cap.textContent = "Datadog: AI provider is failing"; }],
+    [1400, () => step("match", "Matched to your AI provider")],
+    [1100, () => step("impact", "2 features affected, checkout is fine")],
+    [1300, () => step("plan", "Backup: second AI provider, hide help bot")],
+    [1100, () => step("dry", "Dry run against live flags: safe")],
+    [1300, () => step("approve", "Sam asked, Priya approved")],
+    [1200, () => { step("apply", "Switching flags in Flagsmith"); flip("ai_provider", "backup"); flip("help_bot", "off"); }],
+    [1300, () => step("check", "Read back from Flagsmith: matches")],
+    [1100, () => step("audit", "Every step recorded")],
+    [2600, reset],
+  ];
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let i = 0;
+  let timer = 0;
+  function tick() { beats[i][1](); i = (i + 1) % beats.length; timer = window.setTimeout(tick, beats[i][0]); }
+  if (!reduce) {
+    new IntersectionObserver(([e]) => {
+      if (e.isIntersecting && !timer) timer = window.setTimeout(tick, beats[0][0]);
+      else if (!e.isIntersecting && timer) { clearTimeout(timer); timer = 0; }
+    }).observe(fd);
+  }
+</script>

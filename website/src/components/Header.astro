@@ -1,0 +1,46 @@
+---
+import Logo from "./Logo.astro";
+import { GET_STARTED_URL } from "../site";
+
+const links = [
+  ["/product/", "Product"],
+  ["/how-it-works/", "How it works"],
+  ["/use-cases/", "Use cases"],
+  ["/integrations/", "Integrations"],
+  ["/architecture/", "Architecture"],
+];
+const path = Astro.url.pathname.replace(/\/?$/, "/");
+---
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="FlagMesh home"><Logo size={28} /> FlagMesh</a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav" id="menu-btn">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Primary">
+      {links.map(([href, label]) => (
+        <a href={href} aria-current={path === href ? "page" : undefined}>{label}</a>
+      ))}
+    </nav>
+    <button class="theme-btn" type="button" id="theme-btn" aria-label="Switch to dark theme" title="Toggle theme">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
+    </button>
+    <a class="btn btn-primary header-cta" href={GET_STARTED_URL}>Get started</a>
+  </div>
+</header>
+<script>
+  const btn = document.getElementById("menu-btn");
+  const nav = document.getElementById("site-nav");
+  btn?.addEventListener("click", () => {
+    const open = nav?.dataset.open !== "true";
+    if (nav) nav.dataset.open = String(open);
+    btn.setAttribute("aria-expanded", String(open));
+  });
+  const theme = document.getElementById("theme-btn");
+  const sync = () => theme?.setAttribute("aria-label", document.documentElement.dataset.theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
+  sync();
+  theme?.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("fm-theme", next); } catch { /* storage unavailable */ }
+    sync();
+  });
+</script>

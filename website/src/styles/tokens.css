@@ -1,0 +1,101 @@
+/*
+ * FlagMesh design tokens. Single source of truth for colour, type, spacing and radius.
+ * Documented in docs/design/design-system.md. Status colours carry meaning only:
+ * healthy, degraded, unavailable, compromised, unknown. Unknown is neutral grey, never green.
+ */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f5f4f0;
+  --surface: #ffffff;
+  --surface-2: #efeee9;
+  --surface-3: #e6e4dd;
+  --border: #e5e3dc;
+  --border-strong: #d2cfc6;
+  --text: #1c1b19;
+  --text-muted: #5b5954;
+  --text-subtle: #8a877f;
+  --accent: #6431e0;
+  --accent-hover: #5223c4;
+  --accent-soft: #f2edfe;
+  --ink: #15172b;
+  --accent-fg: #ffffff;
+  /* Spotlight: the step being explained in a diagram. Text on it uses --highlight-fg. */
+  --highlight: #ffe9a8;
+  --highlight-fg: #2a2310;
+  --focus: #3049d9;
+  --sidebar: #efeee9;
+
+  --healthy: #1c7f45;
+  --healthy-soft: #e7f4ec;
+  --degraded: #a25f00;
+  --degraded-soft: #fcf1de;
+  --unavailable: #bf3127;
+  --unavailable-soft: #fbe9e7;
+  --compromised: #8a2aab;
+  --compromised-soft: #f4e8f8;
+  --unknown: #66666f;
+  --unknown-soft: #eeeef0;
+
+  /* Navigation rail and hero panels: deep ink in both themes (app shell). */
+  --nav: #16132e;
+  --nav-fg: #f3f1ff;
+  --nav-muted: #a7a3c7;
+  --nav-line: rgb(255 255 255 / 0.08);
+  --nav-hover: rgb(255 255 255 / 0.06);
+  --nav-active: rgb(167 139 250 / 0.2);
+  --hero: #1b1640;
+  --hero-2: #3a1f8f;
+  --hero-fg: #ffffff;
+  --hero-muted: #cfc8ff;
+
+  --shadow-1: 0 1px 2px rgb(28 27 25 / 0.04), 0 1px 1px rgb(28 27 25 / 0.02);
+  --shadow-2: 0 12px 32px rgb(28 27 25 / 0.12);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e0f12;
+  --surface: #15171b;
+  --surface-2: #1b1e23;
+  --surface-3: #23262c;
+  --border: #2a2d33;
+  --border-strong: #3a3e46;
+  --text: #ececee;
+  --text-muted: #a3a3ab;
+  --text-subtle: #75757e;
+  --accent: #a78bfa;
+  --accent-hover: #c4b5fd;
+  --accent-soft: #241c3d;
+  --ink: #ece9ff;
+  --accent-fg: #0e0f12;
+  --highlight: #4a3c10;
+  --highlight-fg: #ffe9a8;
+  --focus: #9daaff;
+  --sidebar: #121317;
+
+  --healthy: #4cc47f;
+  --healthy-soft: #12271b;
+  --degraded: #eda640;
+  --degraded-soft: #2d2110;
+  --unavailable: #f2786d;
+  --unavailable-soft: #32171a;
+  --compromised: #cf80ef;
+  --compromised-soft: #2a1633;
+  --unknown: #9d9da7;
+  --unknown-soft: #22242a;
+
+  --nav: #0b0b10;
+  --nav-fg: #ececee;
+  --nav-muted: #8c8c98;
+  --nav-line: rgb(255 255 255 / 0.07);
+  --nav-hover: rgb(255 255 255 / 0.05);
+  --nav-active: rgb(167 139 250 / 0.16);
+  --hero: #17132e;
+  --hero-2: #2b1a66;
+  --hero-fg: #f4f2ff;
+  --hero-muted: #b9b1ee;
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 8px 24px rgb(0 0 0 / 0.5);
+}

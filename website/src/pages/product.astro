@@ -1,0 +1,63 @@
+---
+import Base from "../layouts/Base.astro";
+
+const modules = [
+  ["Home", "One line on whether anything needs you right now, the button that helps, and a four-step setup guide until you are protected.", "available"],
+  ["Features", "Each feature with its Flagsmith flag, live state per environment, the services it needs and its backups. Create features, Flagsmith flags and backups from one form.", "available"],
+  ["Services", "Everything your features rely on, with health from alerts and Feature Health. No evidence stays unknown, never healthy.", "available"],
+  ["Incidents", "Alert → suspected → confirmed → resolved → closed, with every transition recorded and attributed.", "available"],
+  ["Approvals", "Engineers propose, incident commanders approve, for every production change, with drift detection and read-back verification on execution.", "available"],
+  ["Activity log", "Hash-chained, append-only event log with server-side integrity verification, paged back to the first event.", "available"],
+  ["Recent flag changes", "Every Flagsmith flag's live state in every environment, newest change first, to rule out a self-inflicted incident.", "available"],
+  ["What if…", "Transitive impact for any set of failed services, with path confidence, backups and coverage gaps.", "available"],
+  ["Dependency map", "Layered view of features, services, AI providers, vendors, data assets and identity providers.", "available"],
+  ["Real outage replay", "Hundreds of real vendor incidents from public status pages, replayed into FlagMesh as live alerts.", "available"],
+  ["Requests", "Anyone can ask for a backup, a missing dependency, access, a tool or an incident review. The role that owns the work picks it up; access requests stay private and are never self-granted.", "available"],
+  ["Team & access", "Four roles, each with its own view: admins run the platform, responders run incidents, engineers build backups, leadership follows risk and cost. Break-glass tokens that do not depend on your identity provider.", "available"],
+  ["Slack approvals", "Approve or reject a backup from Slack with every flag's before and after. Same roles, same rules, same activity log.", "available"],
+  ["Directory sync", "People and groups from Microsoft Entra ID, Okta (SCIM 2.0) or Google Workspace, with a role per group.", "available"],
+  ["Single sign-on", "Microsoft Entra ID, Google Workspace or any OIDC provider, set up from Settings with no restart.", "available"],
+  ["Microsoft Teams approvals", "Approvals in Teams, like Slack approvals today.", "planned"],
+];
+---
+<Base title="Product" description="FlagMesh modules: features and backups, services, incidents, approvals, team requests, live Flagsmith flag state, what-if analysis, real outage replay and the activity log.">
+  <section class="wrap page-hero">
+    <span class="eyebrow">Product</span>
+    <h1>One workspace from failing dependency to verified fallback</h1>
+    <p class="lead">Every module serves the same workflow. What is marked planned does not exist yet; the product shows an empty state rather than sample data.</p>
+  </section>
+  <section class="wrap">
+    <div class="grid g3">
+      {modules.map(([name, body, status]) => (
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px">
+            <h3 style="margin: 0">{name}</h3>
+            <span class={`status ${status === "available" ? "s-healthy" : "s-unknown"}`}>{status === "available" ? "in v0.1" : "planned"}</span>
+          </div>
+          <p class="muted">{body}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+  <section class="section" style="margin-top: 56px">
+    <div class="wrap split">
+      <div>
+        <span class="eyebrow">Status vocabulary</span>
+        <h2>Five health states, each with a word and an icon</h2>
+        <p class="muted">Colour is never the only signal. The same vocabulary is used in the product, the API and these pages.</p>
+      </div>
+      <div class="table-wrap">
+        <table class="t">
+          <thead><tr><th>State</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><span class="status s-healthy">healthy</span></td><td>Observed working by an integration or a person.</td></tr>
+            <tr><td><span class="status s-degraded">degraded</span></td><td>Working with reduced quality or capacity.</td></tr>
+            <tr><td><span class="status s-unavailable">unavailable</span></td><td>Not serving requests.</td></tr>
+            <tr><td><span class="status s-compromised">compromised</span></td><td>Serving, but not trustworthy (for example, exposed credentials).</td></tr>
+            <tr><td><span class="status s-unknown">unknown</span></td><td>No current observation. Never treated as healthy.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</Base>

@@ -1,0 +1,276 @@
+---
+// One continuous, looping story of the system: an outage starts, the engineer proposes, the commander approves, the change
+// is verified, everything recovers, someone signs in, then it starts again. Each step lights up the
+// nodes and edges involved and sends packets along them; the caption under the map explains it.
+// Chapters at the top show progress and jump. Facts match decisions/ARCHITECTURE.md.
+type Node = { id: string; x: number; y: number; w: number; h: number; title: string; sub: string; kind?: "core" | "ext" | "data"; logos?: string[] };
+type Edge = { id: string; d: string; label?: string; lx?: number; ly?: number };
+type Step = { text: string; edges: string[]; nodes: string[] };
+type Flow = { id: string; name: string; summary: string; steps: Step[] };
+
+// Compact map: three sources on the left, FlagMesh in the middle, Flagsmith on the right.
+const nodes: Node[] = [
+  { id: "status", x: 10, y: 14, w: 196, h: 76, title: "Vendor status pages", sub: "~70 live sources, polled", kind: "ext", logos: ["openai", "anthropic", "cloudflare", "github"] },
+  { id: "alerts", x: 10, y: 112, w: 196, h: 76, title: "Your alerts", sub: "signed webhooks", kind: "ext", logos: ["datadog", "pagerduty", "grafana", "airflow"] },
+  { id: "team", x: 10, y: 222, w: 196, h: 76, title: "Your team", sub: "browser · Slack · SSO", kind: "ext", logos: ["slack", "microsoft", "google", "okta"] },
+  { id: "api", x: 268, y: 14, w: 236, h: 254, title: "FlagMesh", sub: "FastAPI · Next.js · worker", kind: "core" },
+  { id: "db", x: 268, y: 292, w: 236, h: 52, title: "PostgreSQL", sub: "state · job queue · audit chain", kind: "data" },
+  { id: "worker", x: 566, y: 200, w: 170, h: 68, title: "Worker", sub: "apply · read back · verify", kind: "core" },
+  { id: "fs", x: 566, y: 40, w: 170, h: 96, title: "Flagsmith", sub: "Management API · Feature Health", kind: "ext", logos: ["flagsmith"] },
+];
+// Modules drawn inside the FlagMesh box; steps can light them up like nodes.
+const modules = [
+  { id: "m-intake", title: "Watch + intake" },
+  { id: "m-blast", title: "Blast radius" },
+  { id: "m-actions", title: "Approvals by role" },
+  { id: "m-auth", title: "SSO · roles" },
+  { id: "m-audit", title: "Audit chain" },
+];
+const edges: Edge[] = [
+  { id: "status-api", d: "M206 52 C 236 52, 240 60, 264 62" },
+  { id: "alerts-api", d: "M206 150 C 236 150, 240 140, 264 138" },
+  { id: "team-api", d: "M206 260 C 236 260, 240 230, 264 226" },
+  { id: "api-db", d: "M386 268 V 288", label: "SQL", lx: 404, ly: 282 },
+  { id: "api-fs", d: "M504 80 C 530 80, 540 86, 562 86", label: "read", lx: 534, ly: 72 },
+  { id: "db-worker", d: "M504 318 C 560 318, 640 310, 650 272", label: "job", lx: 596, ly: 330 },
+  { id: "worker-fs", d: "M651 200 V 140", label: "write + verify", lx: 700, ly: 174 },
+];
+const flows: Flow[] = [
+  { id: "watch", name: "An outage starts", summary: "A vendor's bad day opens your incident, by itself.", steps: [
+    { text: "FlagMesh polls about 70 public sources: vendor status pages, AWS, Google Cloud and Azure health, internet outage monitors and news.", edges: ["status-api"], nodes: ["status", "m-intake"] },
+    { text: "When a vendor you registered as a service posts an incident, the status watch turns it into a signal, deduplicated by the vendor's incident id.", edges: ["status-api"], nodes: ["m-intake"] },
+    { text: "Your own alerts arrive the same way: Datadog, PagerDuty, Grafana, Prometheus, Airflow, DataHub or any HMAC-signed webhook (5-minute replay window).", edges: ["alerts-api"], nodes: ["alerts", "m-intake"] },
+    { text: "An open incident for the same service absorbs the signal; otherwise a new one opens. An engineer can also raise one by hand.", edges: ["api-db"], nodes: ["m-intake", "db"] },
+    { text: "Blast radius: a reverse walk of the dependency map (depth ≤ 6) lists every feature at risk, its backup, and anything with no backup.", edges: [], nodes: ["m-blast"] },
+  ] },
+  { id: "approve", name: "Approve by role", summary: "The engineer proposes, the incident commander approves.", steps: [
+    { text: "An engineer proposes the backups in one click. FlagMesh reads each flag's live state from Flagsmith and records it; a dry run shows the exact change.", edges: ["team-api", "api-fs"], nodes: ["team", "m-actions", "fs"] },
+    { text: "The incident commander gets it in FlagMesh and in Slack at the same moment, previews before and after, and approves from either. Self-approval is refused.", edges: ["team-api"], nodes: ["team", "m-actions", "m-auth"] },
+    { text: "Approval queues one job in the same database transaction, keyed on the request so it can never run twice.", edges: ["api-db"], nodes: ["m-actions", "db"] },
+  ] },
+  { id: "apply", name: "Apply and verify", summary: "Every write is read back before it counts.", steps: [
+    { text: "A worker claims the job (SELECT … FOR UPDATE SKIP LOCKED), checks nothing drifted, and writes each flag through Flagsmith's Management API.", edges: ["db-worker", "worker-fs"], nodes: ["worker", "fs"] },
+    { text: "Each flag is read back and marked verified only on a match; the first failure stops the run. Flagsmith's Feature Health shows why the flag changed.", edges: ["worker-fs"], nodes: ["worker", "fs"] },
+    { text: "Every step is appended to the hash-chained activity log: who, how, when.", edges: ["api-db"], nodes: ["m-audit", "db"] },
+  ] },
+  { id: "recover", name: "Recovery", summary: "Put every flag back exactly as it was.", steps: [
+    { text: "When the vendor posts resolved, recovery unlocks: it targets the recorded prior states and needs its own second approval.", edges: ["status-api", "team-api"], nodes: ["status", "m-actions"] },
+    { text: "Drift check: a flag changed in Flagsmith since the backup stops for a human decision. The rest are restored and verified.", edges: ["db-worker", "worker-fs"], nodes: ["worker", "fs"] },
+  ] },
+  { id: "signin", name: "Sign-in", summary: "Your identity provider, your directory, four roles.", steps: [
+    { text: "Sign in with Microsoft Entra ID, Google or any OIDC provider (PKCE, state, nonce, JWKS-checked ID token). Sessions stay on the server.", edges: ["team-api"], nodes: ["team", "m-auth"] },
+    { text: "People and groups sync from Entra ID, Okta, Google Workspace or SCIM 2.0, each group mapped to admin, incident commander, engineer or leadership.", edges: ["team-api", "api-db"], nodes: ["m-auth", "db"] },
+  ] },
+];
+const api = nodes.find((n) => n.id === "api")!;
+const total = flows.reduce((n, f) => n + f.steps.length, 0);
+const first = flows[0]!;
+---
+<div class="sysmap" id="sysmap" data-total={total}>
+  <ol class="sm-chapters" aria-label="Chapters">
+    {flows.map((f, i) => (
+      <li><button type="button" data-chapter={f.id} aria-current={i === 0 ? "step" : undefined}>
+        <span class="sm-ch-n">{i + 1}</span><span class="sm-ch-name">{f.name}</span><span class="sm-ch-bar" aria-hidden="true"><i></i></span>
+      </button></li>
+    ))}
+  </ol>
+
+  <div class="sm-canvas">
+    <svg viewBox="0 0 746 356" role="img" aria-label="FlagMesh system map: vendor status pages, your alerts and your team reach FlagMesh; FlagMesh and its worker share PostgreSQL; the worker writes to Flagsmith and reads every change back.">
+      <defs>
+        <marker id="sm-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L8,4L0,8z" class="sm-arrow" /></marker>
+        <marker id="sm-arrow-on" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L8,4L0,8z" class="sm-arrow-on" /></marker>
+      </defs>
+      <g class="sm-edges">
+        {edges.map((e) => (
+          <g class="sm-edge" data-edge={e.id}>
+            <path d={e.d} id={`sm-${e.id}`} marker-end="url(#sm-arrow)" />
+            {e.label && <text x={e.lx} y={e.ly}>{e.label}</text>}
+          </g>
+        ))}
+      </g>
+      {nodes.map((n) => {
+        const top = n.id === "api" || Boolean(n.logos?.length);
+        const logos = n.logos ?? [];
+        const size = logos.length === 1 ? 30 : 20;
+        const row = logos.length * size + Math.max(0, logos.length - 1) * 8;
+        return (
+          <g class={`sm-node sm-${n.kind}`} data-node={n.id}>
+            <rect class="sm-shadow" x={n.x} y={n.y + 4} width={n.w} height={n.h} rx="12" />
+            <rect class="sm-box" x={n.x} y={n.y} width={n.w} height={n.h} rx="12" />
+            <text class="sm-title" x={n.x + n.w / 2} y={top ? n.y + 24 : n.y + n.h / 2 - 3}>{n.title}</text>
+            <text class="sm-sub" x={n.x + n.w / 2} y={top ? n.y + 40 : n.y + n.h / 2 + 14}>{n.sub}</text>
+            {logos.map((l, i) => (
+              <image href={`/integrations/${l}.svg`} x={n.x + (n.w - row) / 2 + i * (size + 8)} y={n.y + n.h - size - 9} width={size} height={size} />
+            ))}
+          </g>
+        );
+      })}
+      {modules.map((m, i) => (
+        <g class="sm-mod" data-node={m.id}>
+          <rect x={api.x + 16} y={api.y + 56 + i * 38} width={api.w - 32} height="30" rx="8" />
+          <text x={api.x + api.w / 2} y={api.y + 75 + i * 38}>{m.title}</text>
+        </g>
+      ))}
+      <g class="sm-packets" aria-hidden="true"></g>
+    </svg>
+  </div>
+
+  <!-- Every step of every chapter, in order; the script shows one at a time in the caption. -->
+  <template id="sm-script">
+    {flows.map((f) => f.steps.map((s, j) => (
+      <p data-chapter={f.id} data-name={f.name} data-summary={f.summary} data-of={f.steps.length} data-i={j}
+        data-edges={s.edges.join(" ")} data-nodes={s.nodes.join(" ")}>{s.text}</p>
+    )))}
+  </template>
+
+  <div class="sm-caption">
+    <p class="sm-where"><b id="sm-chapter">{first.name}</b> <span id="sm-count">· step 1 of {first.steps.length}</span></p>
+    <p class="sm-summary" id="sm-summary">{first.summary}</p>
+    <p class="sm-text" id="sm-text" aria-live="off">{first.steps[0]!.text}</p>
+    <div class="sm-ctl">
+      <button type="button" id="sm-play" aria-pressed="true">Pause</button>
+    </div>
+  </div>
+</div>
+
+<style is:global>
+  .sysmap { border: 1.5px solid var(--ink); border-radius: 22px; background: var(--surface); box-shadow: 0 6px 0 var(--ink); overflow: hidden; }
+  .sm-chapters { list-style: none; margin: 0; padding: 12px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; border-bottom: 1px solid var(--border); background: var(--bg); }
+  .sm-chapters button { position: relative; width: 100%; display: flex; align-items: center; gap: 8px; padding: 7px 10px 12px; border-radius: 12px; border: 1.5px solid transparent; background: none; color: var(--text-muted); font: 600 .84rem/1.25 "Inter Variable", sans-serif; text-align: left; cursor: pointer; overflow: hidden; }
+  .sm-chapters button:hover { color: var(--text); }
+  .sm-chapters button[aria-current="step"] { color: var(--text); background: var(--surface); border-color: var(--ink); box-shadow: 0 3px 0 var(--ink); }
+  .sm-ch-n { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; font: 700 .72rem "JetBrains Mono Variable", monospace; background: var(--surface); border: 1px solid var(--border-strong); color: var(--text); }
+  .sm-chapters [aria-current="step"] .sm-ch-n { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .sm-ch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sm-ch-bar { position: absolute; left: 12px; right: 12px; bottom: 5px; height: 3px; border-radius: 3px; background: var(--border); }
+  .sm-ch-bar i { display: block; height: 100%; width: calc(var(--p, 0) * 100%); border-radius: 3px; background: var(--accent); transition: width .4s ease; }
+
+  .sm-canvas { padding: 14px 18px; background-image: radial-gradient(var(--border) 1px, transparent 1.2px); background-size: 20px 20px; }
+  .sm-canvas svg { width: 100%; max-width: 620px; height: auto; display: block; margin: 0 auto; font-family: "Inter Variable", sans-serif; }
+
+  .sm-edge path { fill: none; stroke: var(--border-strong); stroke-width: 1.6; stroke-dasharray: 5 5; transition: stroke .3s, stroke-width .3s, opacity .3s; }
+  .sm-edge text { font: 500 10.5px "JetBrains Mono Variable", monospace; fill: var(--text-subtle); text-anchor: middle; transition: fill .3s; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+  .sm-arrow { fill: var(--border-strong); } .sm-arrow-on { fill: var(--accent); }
+  .sm-edge.on path { stroke: var(--accent); stroke-width: 2.4; stroke-dasharray: none; }
+  .sm-edge.on text { fill: var(--accent); font-weight: 700; }
+  .sm-dim .sm-edge:not(.on) path { opacity: .35; }
+
+  .sm-node .sm-shadow { fill: var(--ink); }
+  .sm-node .sm-box { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; transition: fill .3s; }
+  .sm-node.sm-core .sm-box { fill: var(--accent-soft); }
+  .sm-node.sm-data .sm-box { fill: var(--healthy-soft); }
+  .sm-title { font-size: 14px; font-weight: 700; fill: var(--text); text-anchor: middle; }
+  .sm-sub { font-size: 10.5px; fill: var(--text-muted); text-anchor: middle; }
+  .sm-node, .sm-mod { transition: opacity .3s, transform .3s; transform-box: fill-box; transform-origin: center; }
+  .sm-dim .sm-node:not(.on):not([data-node="api"]), .sm-dim .sm-mod:not(.on) { opacity: .45; }
+  .sm-node.on .sm-box { fill: var(--highlight); }
+  .sm-node.on .sm-title, .sm-node.on .sm-sub { fill: var(--highlight-fg); }
+  .sm-node.on { transform: translateY(-2px); }
+
+  .sm-mod rect { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1; transition: fill .3s, stroke .3s; }
+  .sm-mod text { font: 600 12px "JetBrains Mono Variable", monospace; fill: var(--text); text-anchor: middle; }
+  .sm-mod.on rect { fill: var(--highlight); stroke: var(--ink); stroke-width: 1.5; }
+  .sm-mod.on text { fill: var(--highlight-fg); }
+  .sm-packets circle { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+
+  .sm-caption { border-top: 1px solid var(--border); padding: 12px 18px 14px; text-align: center; display: grid; justify-items: center; gap: 6px; }
+  .sm-where { margin: 0; font-size: .8rem; color: var(--text-subtle); }
+  .sm-where b { color: var(--accent); font-weight: 700; }
+  .sm-summary { margin: 0; font-weight: 600; font-size: .95rem; color: var(--text); }
+  .sm-text { margin: 0; max-width: 640px; min-height: 3.2em; color: var(--text-muted); font-size: .95rem; line-height: 1.5; animation: sm-in .35s ease; }
+  @keyframes sm-in { from { opacity: 0; transform: translateY(4px); } }
+  .sm-ctl { margin-top: 4px; display: flex; gap: 8px; }
+  .sm-ctl button { font: 600 .82rem "Inter Variable", sans-serif; min-width: 40px; padding: 6px 12px; border-radius: 9px; border: 1.5px solid var(--ink); background: var(--surface); color: var(--text); box-shadow: 0 2px 0 var(--ink); cursor: pointer; }
+  .sm-ctl button:active { transform: translateY(2px); box-shadow: none; }
+  .sysmap button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  @media (max-width: 860px) { .sm-chapters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sm-canvas { overflow-x: auto; padding: 8px; } }
+  @media (max-width: 700px) { .sm-canvas svg { min-width: 0; } .sm-text { font-size: .9rem; min-height: 6em; } }
+  @media (prefers-reduced-motion: reduce) { .sm-text { animation: none; } .sm-ch-bar i { transition: none; } }
+</style>
+
+<script>
+  const root = document.getElementById("sysmap")!;
+  const svg = root.querySelector("svg")!;
+  const packets = root.querySelector<SVGGElement>(".sm-packets")!;
+  const tpl = root.querySelector<HTMLTemplateElement>("#sm-script")!;
+  const steps = [...tpl.content.querySelectorAll<HTMLElement>("p")].map((p) => ({
+    chapter: p.dataset.chapter!, name: p.dataset.name!, summary: p.dataset.summary!,
+    of: Number(p.dataset.of), i: Number(p.dataset.i), text: p.textContent ?? "",
+    edges: p.dataset.edges ? p.dataset.edges.split(" ") : [], nodes: p.dataset.nodes ? p.dataset.nodes.split(" ") : [],
+  }));
+  const chapters = [...root.querySelectorAll<HTMLButtonElement>("button[data-chapter]")];
+  const $ = (id: string) => document.getElementById(id)!;
+  const play = $("sm-play") as HTMLButtonElement;
+  const text = $("sm-text");
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let at = 0, auto = true, timer = 0, raf = 0, visible = false;
+
+  function runPackets(ids: string[]) {
+    cancelAnimationFrame(raf);
+    packets.innerHTML = "";
+    if (still || !ids.length) return;
+    const runs = ids.map((id) => {
+      const path = svg.querySelector<SVGPathElement>(`#sm-${id}`)!;
+      const dots = [0, 0.5].map(() => { const c = document.createElementNS("http://www.w3.org/2000/svg", "circle"); c.setAttribute("r", "5"); packets.appendChild(c); return c; });
+      return { path, len: path.getTotalLength(), dots };
+    });
+    const t0 = performance.now();
+    const tick = (t: number) => {
+      const p = ((t - t0) / 1000) % 1;
+      for (const r of runs) r.dots.forEach((c, i) => { const pt = r.path.getPointAtLength(((p + i * 0.5) % 1) * r.len); c.setAttribute("cx", String(pt.x)); c.setAttribute("cy", String(pt.y)); });
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  function show(i: number) {
+    at = (i + steps.length) % steps.length;
+    const s = steps[at]!;
+    $("sm-chapter").textContent = s.name;
+    $("sm-count").textContent = `· step ${s.i + 1} of ${s.of}`;
+    $("sm-summary").textContent = s.summary;
+    text.textContent = s.text;
+    text.style.animation = "none"; void text.offsetWidth; text.style.animation = "";
+    const current = chapters.findIndex((c) => c.dataset.chapter === s.chapter);
+    chapters.forEach((c, k) => {
+      if (k === current) c.setAttribute("aria-current", "step"); else c.removeAttribute("aria-current");
+      c.style.setProperty("--p", String(k < current ? 1 : k > current ? 0 : (s.i + 1) / s.of));
+    });
+    svg.classList.add("sm-dim");
+    svg.querySelectorAll<SVGGElement>("[data-edge]").forEach((g) => {
+      const on = s.edges.includes(g.dataset.edge!);
+      g.classList.toggle("on", on);
+      g.querySelector("path")!.setAttribute("marker-end", on ? "url(#sm-arrow-on)" : "url(#sm-arrow)");
+    });
+    svg.querySelectorAll<SVGGElement>("[data-node]").forEach((g) => g.classList.toggle("on", s.nodes.includes(g.dataset.node!)));
+    runPackets(s.edges);
+  }
+
+  // Longer steps stay up longer so they can be read.
+  const dwell = () => Math.min(5200, 1600 + steps[at]!.text.length * 22);
+  function schedule() {
+    clearTimeout(timer);
+    if (auto && visible) timer = window.setTimeout(() => { show(at + 1); schedule(); }, dwell());
+  }
+  function setAuto(on: boolean) {
+    auto = on;
+    play.textContent = auto ? "Pause" : "Play";
+    play.setAttribute("aria-pressed", String(auto));
+    // Announce steps only when a person is stepping through, not on every autoplay tick.
+    text.setAttribute("aria-live", auto ? "off" : "polite");
+    schedule();
+  }
+  // Chapters jump to a chapter and keep playing; the only control is play/pause.
+  const manual = (i: number) => { show(i); schedule(); };
+
+  chapters.forEach((c) => c.addEventListener("click", () => manual(steps.findIndex((s) => s.chapter === c.dataset.chapter))));
+  play.addEventListener("click", () => setAuto(!auto));
+  // Reduced motion: steps still advance, but no moving packets or slide-in.
+
+  // Only animate while the map is on screen.
+  new IntersectionObserver(([e]) => {
+    visible = e!.isIntersecting;
+    if (visible) { show(at); schedule(); } else { clearTimeout(timer); cancelAnimationFrame(raf); }
+  }, { threshold: 0.2 }).observe(root);
+</script>

@@ -1,0 +1,128 @@
+---
+import PixelLandscape from "../components/PixelLandscape.astro";
+import Base from "../layouts/Base.astro";
+import FlowDiagram from "../components/FlowDiagram.astro";
+import "../styles/pages.css";
+import { GET_STARTED_URL } from "../site";
+
+const checks = [
+  ["Nobody approves their own fix", "The person who asks and the person who approves are always different, admins included."],
+  ["Dry run first", "Every plan is checked against your live flags, so you see exactly what will change."],
+  ["Drift check", "Before each write, FlagMesh confirms the flag hasn't changed since the plan was made."],
+  ["Read back", "After each write it reads the flag again and stops at the first mismatch."],
+  ["Small batches", "A plan can change at most 25 flags, so one approval never touches everything."],
+  ["Tamper-evident log", "Every step, good or bad, is chained into an audit log that shows any edit."],
+];
+---
+<Base title="How it works" description="How FlagMesh works: map your services once, alerts come in, see what breaks, a teammate approves, flags switch in Flagsmith, and you switch back when the service recovers.">
+  <section class="wrap page-hero center">
+    <span class="eyebrow">How it works</span>
+    <h1>From "it's down" to<br />"we're fine" in five steps.</h1>
+    <p class="lead">You do the mapping once. On the bad day, FlagMesh shows what's affected and a teammate approves the backup plan.</p>
+  </section>
+  <section class="wrap"><FlowDiagram /></section>
+
+  <section class="section">
+    <div class="wrap hw-steps">
+      <article class="hw">
+        <div class="hw-text">
+          <span class="hw-n">01</span>
+          <h2>Map what you rely on</h2>
+          <p>List your features (each tied to a Flagsmith flag), the services they use, and the backup for each: turn a flag off, on, or switch a value.</p>
+          <p class="subtle">Every link is marked verified, declared or guessed. Links not checked for 90 days are flagged as stale.</p>
+        </div>
+        <div class="mock" aria-label="Illustration: a dependency map">
+          <div class="mock-bar"><span class="label">Illustration</span></div>
+          <div class="mock-row"><b>AI summaries</b><span class="grow"></span><span class="status s-accent">verified</span></div>
+          <div class="mock-row subtle">uses → AI gateway → Primary AI provider</div>
+          <div class="mock-row"><span>Backup</span><span class="grow"></span><span class="mono">model = secondary</span></div>
+        </div>
+      </article>
+
+      <article class="hw">
+        <div class="hw-text">
+          <span class="hw-n">02</span>
+          <h2>Alerts come in. People decide.</h2>
+          <p>Your monitoring and on-call tools send alerts tagged with a service. Repeats are merged. An alert can open an incident, but only a person can confirm it.</p>
+          <p class="subtle">News from outside your tools, like a vendor's security notice? Declare the incident yourself and mark the service compromised.</p>
+        </div>
+        <div class="mock" aria-label="Illustration: an incoming alert">
+          <div class="mock-bar"><span class="label">Illustration</span></div>
+          <div class="mock-row"><b>Primary AI provider</b><span class="grow"></span><span class="status s-unavailable">down</span></div>
+          <div class="mock-row subtle">From Datadog · merged 3 repeats</div>
+          <div class="mock-row"><span>Incident</span><span class="grow"></span><span class="status s-degraded">waiting for a person</span></div>
+        </div>
+      </article>
+
+      <article class="hw">
+        <div class="hw-text">
+          <span class="hw-n">03</span>
+          <h2>See what breaks, and what you don't know</h2>
+          <p>FlagMesh follows the map back from the failed service to every feature that uses it, even several steps away, with the backup for each.</p>
+          <p class="subtle">It also shows the gaps: features with no backup, services with no owner, stale links. If nothing is mapped, it says "nothing declared", never "no impact".</p>
+        </div>
+        <div class="mock" aria-label="Illustration: affected features">
+          <div class="mock-bar"><span class="label">Illustration</span></div>
+          <div class="mock-row"><b>AI summaries</b><span class="grow"></span><span class="status s-healthy">has backup</span></div>
+          <div class="mock-row"><b>Smart search</b><span class="grow"></span><span class="status s-healthy">has backup</span></div>
+          <div class="mock-row"><b>Chat assistant</b><span class="grow"></span><span class="status s-unknown">no backup</span></div>
+        </div>
+      </article>
+
+      <article class="hw">
+        <div class="hw-text">
+          <span class="hw-n">04</span>
+          <h2>Ask, approve, switch, check</h2>
+          <p>A responder picks the backups and says why. A different teammate sees the exact before and after and approves, in FlagMesh or from Slack. FlagMesh then switches the flags one by one and reads each one back.</p>
+        </div>
+        <div class="mock" aria-label="Illustration: an approved change">
+          <div class="mock-bar"><span class="label">Illustration</span></div>
+          <div class="mock-row"><span class="mono">model</span><span class="grow"></span><span class="mono subtle">primary → secondary</span></div>
+          <div class="mock-row"><span>Approved by a teammate</span><span class="grow"></span><span class="status s-accent">approved</span></div>
+          <div class="mock-row"><span>Read back from Flagsmith</span><span class="grow"></span><span class="status s-healthy">matches</span></div>
+        </div>
+      </article>
+
+      <article class="hw">
+        <div class="hw-text">
+          <span class="hw-n">05</span>
+          <h2>Switch back on purpose</h2>
+          <p>Recovery puts each flag back to how it was, in reverse order. It only unlocks once the service has been seen healthy again, and it needs its own approval. Closing the incident never switches anything back by itself.</p>
+        </div>
+        <div class="mock" aria-label="Illustration: recovery">
+          <div class="mock-bar"><span class="label">Illustration</span></div>
+          <div class="mock-row"><b>Primary AI provider</b><span class="grow"></span><span class="status s-healthy">healthy again</span></div>
+          <div class="mock-row"><span class="mono">model</span><span class="grow"></span><span class="mono subtle">secondary → primary</span></div>
+          <div class="mock-row"><span>Recovery</span><span class="grow"></span><span class="status s-degraded">needs approval</span></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap center">
+      <span class="eyebrow">Safety checks</span>
+      <h2>Built so a bad day can't get worse.</h2>
+      <div class="caps-lite">
+        {checks.map(([t, p]) => <div class="card"><h3>{t}</h3><p class="muted">{p}</p></div>)}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap grid g2">
+      <div class="card">
+        <span class="eyebrow">Where Flagsmith fits</span>
+        <h2>Flagsmith keeps your flags. FlagMesh decides when to switch them.</h2>
+        <p class="muted">Flagsmith stays the home for flags, segments and environments. FlagMesh holds the service map, incidents, approvals and audit log, and talks to Flagsmith only through its Management API. It can also post Feature Health events so the incident shows up inside Flagsmith.</p>
+        <p class="note">Environments using Flagsmith's v2 feature versioning are refused in v0.1 rather than changed wrongly.</p>
+      </div>
+      <div class="card final-card">
+        <h2>See it on your own flags.</h2>
+        <p class="muted">Run FlagMesh with a local Flagsmith and demo data in a couple of minutes.</p>
+        <div class="actions"><a class="btn btn-primary" href={GET_STARTED_URL}>Get started</a><a class="btn btn-secondary" href="/use-cases/">Use cases</a></div>
+        <PixelLandscape />
+      </div>
+    </div>
+  </section>
+</Base>

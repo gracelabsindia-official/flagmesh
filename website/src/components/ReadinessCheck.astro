@@ -1,0 +1,130 @@
+---
+import { GET_STARTED_URL } from "../site";
+// "Outage readiness check": six questions, one at a time, then a score. Runs entirely in the
+// browser; nothing is sent anywhere. The result can be copied to share with a team.
+const questions = [
+  "If your AI or payments vendor went down right now, could you list every feature that depends on it within five minutes?",
+  "Does each critical feature have a fallback your code already supports, behind a feature flag?",
+  "Has each of those fallbacks been tested in the last 90 days?",
+  "Does someone with the right role, not the requester, approve production flag changes made during an incident?",
+  "After an incident, do you restore flags to their exact prior state, deliberately?",
+  "Could you show an auditor who changed which flag, when, and why?",
+];
+---
+<div class="ready" id="ready">
+  <div class="ready-quiz" id="ready-quiz">
+    <div class="ready-top">
+      <span class="ready-step" id="ready-step">1 / {questions.length}</span>
+      <div class="ready-dots" aria-hidden="true">{questions.map(() => <span />)}</div>
+    </div>
+    {questions.map((q, i) => (
+      <fieldset class="ready-q" data-i={i} hidden={i !== 0}>
+        <legend>{q}</legend>
+        <div class="ready-opts">
+          <button type="button" data-v="2">Yes</button>
+          <button type="button" data-v="1">Partly</button>
+          <button type="button" data-v="0">No</button>
+        </div>
+      </fieldset>
+    ))}
+    <button class="ready-back" id="ready-back" type="button" hidden>&larr; Back</button>
+  </div>
+
+  <div class="ready-out" id="ready-out" aria-live="polite" hidden>
+    <span class="ready-step">Your score</span>
+    <div class="score"><span id="ready-score"></span><small>/ 100</small></div>
+    <p class="grade" id="ready-grade"></p>
+    <ul id="ready-tips"></ul>
+    <div class="ready-actions">
+      <button class="btn btn-secondary" type="button" id="ready-copy">Copy result for my team</button>
+      <a class="btn btn-primary" href={GET_STARTED_URL}>Close the gaps with FlagMesh</a>
+    </div>
+    <button class="ready-back" id="ready-again" type="button">Start over</button>
+  </div>
+  <p class="ready-note">Runs in your browser. Nothing is sent or stored.</p>
+</div>
+
+<style>
+  .ready { max-width: 620px; margin: 36px auto 0; text-align: center; }
+  .ready-quiz, .ready-out { border-radius: 22px; padding: 28px 32px; background: var(--surface); border: 1.5px solid var(--ink); box-shadow: 0 5px 0 var(--ink); }
+  .ready [hidden] { display: none !important; }
+  .ready-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+  .ready-step { font: 600 .78rem "JetBrains Mono Variable", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--text-subtle); }
+  .ready-dots { display: flex; gap: 6px; }
+  .ready-dots span { width: 22px; height: 6px; border-radius: 999px; background: var(--accent-soft); transition: background .25s; }
+  .ready-dots span.done { background: var(--accent); }
+  .ready-q { border: 0; padding: 0; margin: 0; min-width: 0; animation: ready-in .3s ease; }
+  .ready-q legend { padding: 0; width: 100%; font-size: 1.2rem; font-weight: 600; line-height: 1.45; color: var(--text); }
+  .ready-opts { display: flex; justify-content: center; gap: 10px; margin-top: 24px; flex-wrap: wrap; }
+  .ready-opts button { min-width: 110px; height: 46px; padding: 0 20px; border-radius: 12px; font: 600 .95rem "Inter Variable", sans-serif; color: var(--text); background: var(--surface); border: 1.5px solid var(--ink); box-shadow: 0 3px 0 var(--ink); cursor: pointer; transition: transform .12s, box-shadow .12s, background .15s; }
+  .ready-opts button:hover { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); background: var(--accent-soft); }
+  .ready-opts button.picked { background: var(--accent); color: var(--accent-fg); }
+  .ready-back { margin-top: 18px; background: none; border: 0; color: var(--text-muted); font: 500 .88rem "Inter Variable", sans-serif; cursor: pointer; }
+  .ready-back:hover { color: var(--accent); }
+  .ready-out { animation: ready-in .35s ease; }
+  .score { margin-top: 6px; font-size: 4.2rem; font-weight: 750; letter-spacing: -.04em; line-height: 1; color: var(--accent); }
+  .score small { font-size: 1rem; letter-spacing: normal; color: var(--text-subtle); font-weight: 500; margin-left: 6px; }
+  .grade { font-weight: 600; font-size: 1.05rem; margin: 14px 0 0; }
+  #ready-tips { text-align: left; max-width: 480px; margin: 16px auto 0; padding-left: 1.1em; color: var(--text-muted); font-size: .92rem; }
+  #ready-tips:empty { display: none; }
+  #ready-tips li { margin-bottom: 6px; }
+  .ready-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 22px; }
+  .ready-note { margin: 16px 0 0; font-size: .85rem; color: var(--text-subtle); }
+  @keyframes ready-in { from { opacity: 0; transform: translateY(6px); } }
+  @media (max-width: 560px) { .ready-quiz, .ready-out { padding: 22px 18px; } .ready-q legend { font-size: 1.05rem; } .ready-opts button { min-width: 0; flex: 1; } .ready-dots span { width: 14px; } }
+  @media (prefers-reduced-motion: reduce) { .ready-q, .ready-out { animation: none; } }
+</style>
+
+<script>
+  const TIPS = [
+    "Map features to the services and vendors they call, so the blast radius is a lookup, not a meeting.",
+    "Put each critical fallback behind a feature flag your code already honours.",
+    "Test fallbacks on a schedule; record when and with what evidence.",
+    "Give approving incident flag changes to a role (an incident commander); never self-approve.",
+    "Record the prior state of every flag you change, and restore it on purpose.",
+    "Keep an append-only audit trail of who changed what, when and why.",
+  ];
+  const $ = (id: string) => document.getElementById(id)!;
+  const quiz = $("ready-quiz"), out = $("ready-out"), back = $("ready-back"), step = $("ready-step");
+  const qs = [...quiz.querySelectorAll<HTMLFieldSetElement>(".ready-q")];
+  const dots = [...quiz.querySelectorAll<HTMLSpanElement>(".ready-dots span")];
+  const vals: (number | undefined)[] = [];
+  let cur = 0;
+
+  function show(i: number) {
+    cur = i;
+    qs.forEach((q, j) => (q.hidden = j !== i));
+    dots.forEach((d, j) => d.classList.toggle("done", j < i));
+    step.textContent = `${i + 1} / ${qs.length}`;
+    back.hidden = i === 0;
+    qs[i]!.querySelectorAll("button").forEach((b) => b.classList.toggle("picked", Number(b.dataset.v) === vals[i]));
+    qs[i]!.querySelector<HTMLButtonElement>(vals[i] === undefined ? "button" : "button.picked")?.focus({ preventScroll: true });
+  }
+
+  function finish() {
+    const nums = vals.map((v) => v ?? 0);
+    const score = Math.round((nums.reduce((a, b) => a + b, 0) / (TIPS.length * 2)) * 100);
+    const grade = score >= 85 ? "Outage-ready. You are ahead of most teams." : score >= 55 ? "Partly ready. A bad vendor day would still hurt." : "At risk. The next outage will be improvised.";
+    $("ready-score").textContent = String(score);
+    $("ready-grade").textContent = grade;
+    const tips = $("ready-tips");
+    tips.innerHTML = "";
+    TIPS.filter((_, i) => nums[i]! < 2).slice(0, 3).forEach((t) => { const li = document.createElement("li"); li.textContent = t; tips.appendChild(li); });
+    quiz.hidden = true;
+    out.hidden = false;
+    const copy = $("ready-copy") as HTMLButtonElement;
+    copy.textContent = "Copy result for my team";
+    copy.onclick = async () => {
+      try { await navigator.clipboard.writeText(`Our outage readiness score: ${score}/100. ${grade}\nTake the 60-second check: ${location.origin}/#readiness`); copy.textContent = "Copied"; } catch { copy.textContent = "Copy failed"; }
+    };
+    copy.focus({ preventScroll: true });
+  }
+
+  qs.forEach((q, i) => q.querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.addEventListener("click", () => {
+    vals[i] = Number(b.dataset.v);
+    q.querySelectorAll("button").forEach((x) => x.classList.toggle("picked", x === b));
+    setTimeout(() => (i + 1 < qs.length ? show(i + 1) : finish()), 220);
+  })));
+  back.addEventListener("click", () => cur > 0 && show(cur - 1));
+  $("ready-again").addEventListener("click", () => { vals.length = 0; out.hidden = true; quiz.hidden = false; show(0); });
+</script>

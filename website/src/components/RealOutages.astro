@@ -1,0 +1,94 @@
+---
+// Real vendor outages, from the snapshot in datasets/vendor-incidents (written by
+// datasets/fetch_vendor_incidents.py). Every number here is computed from that file at build time.
+import data from "../data/outages.json";
+
+const byLength = [...data.vendor_stats].filter((v) => v.median_minutes).sort((a, b) => b.median_minutes! - a.median_minutes!);
+const max = byLength[0]?.median_minutes ?? 1;
+const hours = (m: number) => (m >= 90 ? `${Math.round(m / 6) / 10} h` : `${m} min`);
+const stats: [string, string][] = [
+  [data.incidents.toLocaleString("en"), `real incidents from ${data.vendors} vendors`],
+  [data.updates.toLocaleString("en"), "status updates, in order"],
+  [`${Math.round((100 * data.major) / data.incidents)}%`, "rated major or critical by the vendor"],
+  [`${data.over_hour_pct}%`, "lasted longer than an hour"],
+];
+---
+<div class="ro">
+  <ul class="ro-stats">
+    {stats.map(([n, label]) => <li><b>{n}</b><span>{label}</span></li>)}
+  </ul>
+
+  <div class="ro-body">
+    <figure class="ro-bars">
+      <figcaption>Typical outage length (median), by vendor</figcaption>
+      <ul>
+        {byLength.map((v) => (
+          <li title={`${v.name}: ${v.incidents} incidents, ${v.major} major or critical`}>
+            <span class="ro-name">{v.name}<small>{v.use}</small></span>
+            <span class="ro-track"><i style={`width:${Math.max(4, (100 * v.median_minutes!) / max)}%`}></i></span>
+            <span class="ro-val">{hours(v.median_minutes!)}</span>
+          </li>
+        ))}
+      </ul>
+    </figure>
+
+    <div class="ro-recent">
+      <p class="ro-h">Recent major vendor outages</p>
+      <ol>
+        {data.recent_major.map((r) => (
+          <li>
+            <span class="ro-when">{r.date} · {hours(r.minutes)}</span>
+            {r.url ? <a href={r.url} rel="noopener" target="_blank">{r.vendor}: {r.name}</a> : <span>{r.vendor}: {r.name}</span>}
+          </li>
+        ))}
+      </ol>
+      <p class="ro-try">Replay any of them through FlagMesh, update by update:<code>python datasets/replay_incident.py openai</code></p>
+    </div>
+  </div>
+
+  <p class="ro-note">From the vendors' public status pages, fetched {data.fetched_at} (UTC). Durations are what each vendor posted, not measured customer impact. Refresh with <code>datasets/fetch_vendor_incidents.py</code>.</p>
+</div>
+
+<style>
+  .ro { border: 1.5px solid var(--ink); border-radius: 22px; background: var(--surface); box-shadow: 0 6px 0 var(--ink); overflow: hidden; }
+  .ro-stats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--border); }
+  .ro-stats li { padding: 22px 22px 20px; border-left: 1px solid var(--border); display: grid; gap: 4px; }
+  .ro-stats li:first-child { border-left: 0; }
+  .ro-stats b { font: 420 clamp(1.9rem, 3.4vw, 2.6rem)/1 "Newsreader Variable", Georgia, serif; color: var(--ink); letter-spacing: -0.02em; }
+  .ro-stats span { font-size: .88rem; color: var(--text-muted); }
+
+  .ro-body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+  .ro-bars { margin: 0; padding: 22px; border-right: 1px solid var(--border); }
+  .ro-bars figcaption, .ro-h { font: 600 .9rem "Inter Variable", sans-serif; margin: 0 0 14px; color: var(--text); }
+  .ro-bars ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+  .ro-bars li { display: grid; grid-template-columns: 150px minmax(0, 1fr) 56px; align-items: center; gap: 10px; font-size: .84rem; }
+  .ro-name { display: grid; line-height: 1.2; }
+  .ro-name small { color: var(--text-subtle); font-size: .72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ro-track { height: 10px; border-radius: 5px; background: var(--bg); overflow: hidden; }
+  .ro-track i { display: block; height: 100%; border-radius: 5px; background: var(--accent); }
+  .ro-val { font: 600 .8rem "JetBrains Mono Variable", monospace; text-align: right; color: var(--text); }
+
+  .ro-recent { padding: 22px; display: flex; flex-direction: column; }
+  .ro-recent ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  .ro-recent li { display: grid; gap: 2px; font-size: .9rem; line-height: 1.35; }
+  .ro-recent a { color: var(--text); text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+  .ro-recent a:hover { color: var(--accent); }
+  .ro-when { font: 500 .74rem "JetBrains Mono Variable", monospace; color: var(--text-subtle); }
+  .ro-try { margin: auto 0 0; padding-top: 18px; font-size: .85rem; color: var(--text-muted); display: grid; gap: 6px; }
+  .ro code { font: 500 .8rem "JetBrains Mono Variable", monospace; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 3px 7px; color: var(--text); width: fit-content; max-width: 100%; overflow-wrap: anywhere; }
+  .ro-note { margin: 0; padding: 14px 22px; border-top: 1px solid var(--border); font-size: .8rem; color: var(--text-subtle); background: var(--bg); }
+  .ro-note code { padding: 1px 5px; }
+
+  @media (max-width: 900px) {
+    .ro-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ro-stats li:nth-child(3) { border-left: 0; }
+    .ro-stats li:nth-child(n+3) { border-top: 1px solid var(--border); }
+    .ro-body { grid-template-columns: 1fr; }
+    .ro-bars { border-right: 0; border-bottom: 1px solid var(--border); }
+  }
+  @media (max-width: 480px) {
+    .ro-stats li { padding: 16px; }
+    .ro-bars, .ro-recent { padding: 16px; }
+    .ro-bars li { grid-template-columns: 104px minmax(0, 1fr) 50px; gap: 8px; }
+  }
+</style>

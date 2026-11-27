@@ -1,0 +1,80 @@
+/* Homepage-only layout. Colours come from tokens.css; band colours are fixed brand pastels. */
+
+.rise { animation: rise .8s cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--d, 0ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+.rel { position: relative; z-index: 1; }
+
+.hero3 { position: relative; padding: 88px 0 40px; text-align: center; }
+.hero3-in { position: relative; z-index: 1; }
+.tag { display: inline-flex; align-items: center; gap: 10px; font: 500 .78rem/1 "JetBrains Mono Variable", monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); text-decoration: none; }
+.tag b { color: var(--accent); border: 1px solid var(--accent); border-radius: 4px; padding: 3px 6px; font-weight: 600; }
+.hero3 h1 { margin: 26px auto 22px; max-width: 980px; }
+.hero-sub { font-size: 1.15rem; color: var(--text-muted); max-width: 640px; margin: 0 auto; }
+.fine { margin-top: 18px; font-size: .88rem; color: var(--text-subtle); }
+.fine code { background: var(--surface); border: 1px solid var(--border-strong); padding: 2px 8px; border-radius: 6px; color: var(--text); }
+
+/* Logo tiles that drift sideways */
+.tiles-band { padding: 40px 0 8px; }
+.tiles { overflow: hidden; width: min(1180px, 100% - 32px); margin: 0 auto; mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.tiles-track { display: flex; gap: 8px; width: max-content; animation: drift 40s linear infinite; }
+.tiles:hover .tiles-track { animation-play-state: paused; }
+.tile { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 180px; height: 96px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-weight: 600; font-size: 1.05rem; }
+@keyframes drift { to { transform: translateX(-50%); } }
+
+/* Numbered capability cards */
+.caps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 48px; text-align: left; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); overflow: hidden; }
+.cap { padding: 26px; border-right: 1px solid var(--border-strong); border-bottom: 1px solid var(--border-strong); transition: background .25s; }
+.cap:nth-child(3n) { border-right: 0; }
+.cap:nth-last-child(-n+3) { border-bottom: 0; }
+.cap:hover { background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
+.cap-top { display: flex; justify-content: space-between; align-items: flex-start; color: var(--accent); margin-bottom: 34px; }
+.cap-top span { font-size: 2.2rem; font-weight: 300; color: var(--text-subtle); line-height: 1; }
+.cap h3 { font-size: 1.45rem; font-weight: 400; letter-spacing: -.01em; margin-bottom: 10px; }
+.cap p { color: var(--text-muted); margin: 0; font-size: .95rem; }
+
+/* Walkthrough band */
+.try { padding-bottom: 40px; }
+
+/* How it works: numbered circles beside a tool grid */
+.how { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 64px; align-items: center; }
+.circles { list-style: none; padding: 0; margin: 36px 0 0; display: grid; gap: 28px; }
+.circles li { display: grid; grid-template-columns: 52px 1fr; gap: 18px; }
+.circles li > span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid var(--ink); box-shadow: 0 3px 0 var(--ink); background: var(--surface); font-weight: 700; font-size: 1.15rem; }
+.circles h3 { font-size: 1.3rem; margin: 4px 0 4px; }
+.circles p { color: var(--text-muted); margin: 0; }
+.tool-grid { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--border-strong); }
+.tool-grid div { display: grid; justify-items: center; gap: 6px; padding: 26px 8px; border-bottom: 1px solid var(--border-strong); text-align: center; }
+.tool-grid img { transition: transform .25s; }
+.tool-grid div:hover img { transform: translateY(-4px) rotate(-4deg); }
+.tool-grid b { font-weight: 600; }
+.tool-grid small { color: var(--text-subtle); }
+
+/* Banner strip */
+.strip { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 22px 26px; border: 1.5px solid var(--ink); border-radius: 8px; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--ink); text-decoration: none; font-size: clamp(1.1rem, 2.2vw, 1.5rem); }
+.strip .btn { height: 42px; font-size: .92rem; }
+
+.faq { margin-top: 32px; display: grid; gap: 0; border-top: 1px solid var(--border-strong); }
+.faq details { border-bottom: 1px solid var(--border-strong); padding: 20px 4px; }
+.faq summary { cursor: pointer; font-weight: 600; font-size: 1.05rem; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+.faq summary::after { content: "+"; color: var(--text-subtle); font-size: 1.4rem; line-height: 1; transition: transform .2s; }
+.faq details[open] summary::after { transform: rotate(45deg); }
+.faq p { color: var(--text-muted); margin: 10px 0 0; }
+
+.final { margin: 40px 0 24px; padding: 72px 32px calc(21.7% + 24px); border-radius: 28px; text-align: center; background: radial-gradient(40% 60% at 10% 0%, #ffffffaa, transparent 70%), radial-gradient(50% 70% at 100% 100%, #f9d8ff, transparent 70%), #c9d9ff; color: #15172b; border: 1.5px solid #15172b; position: relative; overflow: hidden; }
+.final h2 { color: #15172b; }
+.final p { color: #3d3a55; max-width: 560px; margin-inline: auto; font-size: 1.1rem; }
+.final .btn-secondary { background: #fff; color: #15172b; }
+/* Night sky in dark mode, matching the moonlit landscape at the bottom of the card. */
+[data-theme="dark"] .final { background: radial-gradient(40% 60% at 12% 0%, #3b3a7a66, transparent 70%), radial-gradient(50% 70% at 100% 100%, #4a2a6b88, transparent 70%), linear-gradient(180deg, #161633, #221b3f); color: #f4f2ff; }
+[data-theme="dark"] .final h2 { color: #f4f2ff; }
+[data-theme="dark"] .final p { color: #c9c5e8; }
+[data-theme="dark"] .final .btn-secondary { background: #1d1b38; color: #f4f2ff; }
+
+@media (max-width: 900px) {
+  .caps { grid-template-columns: 1fr; }
+  .cap { border-right: 0 !important; border-bottom: 1px solid var(--border-strong) !important; }
+  .cap:last-child { border-bottom: 0 !important; }
+  .how { grid-template-columns: 1fr; gap: 40px; }
+  .hero3 { padding-top: 56px; }
+  .tile { width: 150px; height: 80px; font-size: .95rem; }
+}

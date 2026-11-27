@@ -1,0 +1,60 @@
+---
+import Logo from "./Logo.astro";
+import { GET_STARTED_URL } from "../site";
+
+// Five even columns (brand + four link lists) and one legal row. Only pages on this site, plus
+// Flagsmith: the repository link is added when the project is published.
+const cols: { title: string; links: [string, string][] }[] = [
+  { title: "Product", links: [["Overview", "/product/"], ["How it works", "/how-it-works/"], ["Use cases", "/use-cases/"], ["Integrations", "/integrations/"]] },
+  { title: "Engineering", links: [["Architecture", "/architecture/"], ["See it work", "/#try"], ["Get started", GET_STARTED_URL]] },
+  { title: "Reliability", links: [["Real outages", "/#real-data"], ["Readiness check", "/#readiness"]] },
+  { title: "Project", links: [["About", "/about/"], ["Built on Flagsmith", "https://www.flagsmith.com/"]] },
+];
+const year = new Date().getFullYear();
+---
+<footer class="site-footer">
+  <div class="wrap fm-foot">
+    <div class="fm-foot-brand">
+      <a class="brand" href="/"><Logo size={22} /> FlagMesh</a>
+      <p class="muted">Switch users to a safe backup when a vendor fails, approved by the right role, with a tamper-evident log.</p>
+      <div class="fm-foot-tags">
+        <span class="fm-foot-tag"><img src="/integrations/github.svg" alt="" width="14" height="14" /> Open source · Apache-2.0</span>
+        <span class="fm-foot-tag"><span class="fm-foot-dot" aria-hidden="true"></span> Live status watch</span>
+      </div>
+    </div>
+    {cols.map((c) => (
+      <nav class="fm-foot-col" aria-label={c.title}>
+        <h2>{c.title}</h2>
+        <ul>{c.links.map(([label, href]) => <li><a href={href} {...(href.startsWith("http") ? { rel: "noreferrer" } : {})}>{label}</a></li>)}</ul>
+      </nav>
+    ))}
+  </div>
+  <div class="wrap fm-foot-legal">
+    <span>© {year} FlagMesh contributors · Self-hosted: your data stays on your servers</span>
+    <span>An independent project built on Flagsmith's public APIs; not affiliated with or endorsed by Flagsmith. Product names, logos and trademarks belong to their owners and only identify integrations.</span>
+  </div>
+</footer>
+
+<style is:global>
+  .site-footer { padding: 32px 0 28px !important; }
+  .site-footer .fm-foot { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 28px; justify-content: initial; }
+  .site-footer nav.fm-foot-col { display: block; }
+  .fm-foot-brand p { margin: 10px 0 0; font-size: 0.85rem; line-height: 1.5; }
+  .fm-foot-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .fm-foot-tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border: 1px solid var(--border-strong); border-radius: 999px; font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; }
+  .fm-foot-tag img { width: 14px; height: 14px; }
+  [data-theme="dark"] .fm-foot-tag img { padding: 1px; border-radius: 4px; }
+  .fm-foot-dot { width: 7px; height: 7px; border-radius: 99px; background: var(--healthy); box-shadow: 0 0 0 3px color-mix(in srgb, var(--healthy) 25%, transparent); }
+  .fm-foot-col h2 { font: 600 0.72rem/1 "JetBrains Mono Variable", monospace; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-subtle); margin: 6px 0 12px; }
+  .fm-foot-col ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 7px; }
+  .site-footer .fm-foot-col a { font-size: 0.88rem; }
+  .fm-foot-legal { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 40px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 0.75rem; line-height: 1.5; color: var(--text-subtle); }
+  .fm-foot-legal span:first-child { flex: none; }
+  .fm-foot-legal span:last-child { max-width: 560px; text-align: right; }
+  @media (max-width: 900px) {
+    .site-footer .fm-foot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .fm-foot-brand { grid-column: 1 / -1; }
+    .fm-foot-legal { flex-direction: column; }
+    .fm-foot-legal span:last-child { text-align: left; }
+  }
+</style>

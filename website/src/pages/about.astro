@@ -1,0 +1,23 @@
+---
+import Base from "../layouts/Base.astro";
+---
+<Base title="About" description="Why FlagMesh exists, what it is and is not, and the current state of the project.">
+  <section class="narrow page-hero">
+    <span class="eyebrow">About</span>
+    <h1>Why FlagMesh exists</h1>
+  </section>
+  <section class="narrow prose">
+    <p>Recent incidents at AI providers, cloud platforms and SaaS vendors share a pattern: the failing system belongs to someone else, and the affected organisation's options are limited to what its own product can do without that dependency. Feature flags are often the fastest lever available, but only if the team knows which flags correspond to which dependencies, and trusts the fallback behind each one.</p>
+    <p>FlagMesh is an attempt to make that knowledge explicit and the response disciplined: a declared dependency graph, honest blast radius, pre-declared fallbacks, approval by role, verified execution through Flagsmith, and deliberate recovery.</p>
+    <h2>Current state</h2>
+    <ul>
+      <li>Version 0.1. The core workflow works end to end against a test double of the Flagsmith API and has been exercised against PostgreSQL.</li>
+      <li>It has not been run against a production Flagsmith instance or used in a real incident.</li>
+      <li>There are no customers, and these pages contain no testimonials or usage figures.</li>
+    </ul>
+    <h2>Relationship with Flagsmith</h2>
+    <p>FlagMesh is an independent project that uses Flagsmith's public APIs. It is not affiliated with, sponsored by or endorsed by Flagsmith.</p>
+    <h2>Research</h2>
+    <p>The incident research and competitive analysis behind the product are published in the repository under <code>docs/research/</code>, with sources and confidence levels for each claim.</p>
+  </section>
+</Base>

@@ -1,0 +1,299 @@
+---
+import Base from "../layouts/Base.astro";
+import SystemMap from "../components/arch/SystemMap.astro";
+
+const modules = [
+  { name: "Intake", path: "integrations/vendors.py · alertmanager.py", text: "Five vendor formats, Alertmanager v4 and a signed generic webhook become one signal shape. Constant-time secret checks, HMAC with a 5-minute replay window, dedupe on (source, fingerprint)." },
+  { name: "Correlation", path: "services/incidents.py", text: "An open incident for the same resource absorbs new signals. Resolved incidents are never reopened silently, and a resolved signal never closes an incident on its own." },
+  { name: "Blast radius", path: "services/blast_radius.py", text: "Reverse breadth-first walk over dependency edges up to depth 6. Path confidence is the weakest edge on the path. Coverage gaps (unmapped, ownerless, stale, no fallback) always come back too." },
+  { name: "Actions + approvals", path: "services/actions.py · slack_approvals.py", text: "Proposals are checked against live Flagsmith state and capture each prior state. Approval needs the approve permission, never the requester, from the UI or Slack." },
+  { name: "Execution", path: "services/execution.py · workers/", text: "Ordered writes through the Management API, a drift check before and a read-back after each one, stop on first failure, at most 25 items per request." },
+  { name: "Auth + RBAC", path: "integrations/oidc.py · security/rbac.py", text: "OIDC with PKCE, state and nonce; scrypt passwords with lockout; hashed API tokens for break-glass. Seven roles, every query scoped by workspace from the session, never from input." },
+];
+
+const lifecycles = [
+  { name: "Incident", note: "Promotions are human decisions, each one audited.", main: ["alert", "suspected", "confirmed", "resolved", "closed"], side: [] as string[] },
+  { name: "Action request", note: "Mitigation and recovery share this lifecycle; recovery needs its own approval.", main: ["proposed", "approved", "queued", "executing", "succeeded"], side: ["rejected", "failed", "cancelled", "dry_run_complete"] },
+  { name: "Job", note: "Backoff 2ⁿ seconds, capped at 300 s, then dead letter. Stale running jobs are reclaimed.", main: ["queued", "running", "succeeded"], side: ["failed → retry", "dead", "cancelled"] },
+];
+
+// Blast radius example: depth rings and path confidence.
+const blast = [
+  { id: "r", x: 80, y: 130, label: "AI provider", sub: "unavailable", d: 0, kind: "origin" },
+  { id: "s1", x: 290, y: 60, label: "summary-svc", sub: "service", d: 1, kind: "res" },
+  { id: "s2", x: 290, y: 200, label: "chat-svc", sub: "service", d: 1, kind: "res" },
+  { id: "f1", x: 520, y: 30, label: "AI summaries", sub: "feature · fallback ✓", d: 2, kind: "feat" },
+  { id: "f2", x: 520, y: 120, label: "Weekly digest", sub: "feature · no fallback", d: 2, kind: "gap" },
+  { id: "f3", x: 520, y: 220, label: "Help chat bot", sub: "feature · fallback ✓", d: 2, kind: "feat" },
+];
+const blastEdges = [
+  ["r", "s1", "verified"], ["r", "s2", "declared"], ["s1", "f1", "verified"], ["s1", "f2", "inferred"], ["s2", "f3", "declared"],
+];
+const at = (id: string) => blast.find((b) => b.id === id)!;
+
+const chain = [
+  { seq: 41, action: "incident.confirmed", prev: "9f2c…a71e", hash: "4b0d…13c2" },
+  { seq: 42, action: "action.approved", prev: "4b0d…13c2", hash: "e87a…5f90" },
+  { seq: 43, action: "flag.applied", prev: "e87a…5f90", hash: "1c6f…b2d4" },
+  { seq: 44, action: "flag.verified", prev: "1c6f…b2d4", hash: "77e3…0a5b" },
+];
+
+const security = [
+  ["Secrets stay server-side", "The Flagsmith key, SSO and Slack secrets live in the API, encrypted with FLAGMESH_SECRET_KEY. The browser only ever talks to the Next.js server."],
+  ["Sessions, not tokens, in the browser", "Opaque 12-hour server-side sessions in an httpOnly cookie. Nothing a script can read."],
+  ["Signed everything", "HMAC-SHA256 webhooks with timestamps, signed Slack interactivity, OIDC ID tokens checked against the provider's JWKS."],
+  ["Tenant isolation", "Workspace comes from the authenticated membership on every query, never from the request alone."],
+  ["Approval by role", "Production changes need an approver with the right role who is not the requester. Enforced in the API, mirrored in the UI."],
+  ["Tamper evidence", "The audit chain is append-only and hash-linked; verification recomputes every hash from the start."],
+];
+
+const units = [
+  ["website", "Astro, static", "CDN or nginx", ":4321"],
+  ["frontend", "Next.js App Router, TypeScript", "stateless, horizontal", ":3000"],
+  ["api", "FastAPI, Pydantic v2, SQLAlchemy 2, Alembic", "stateless, horizontal", ":8080"],
+  ["worker", "Python, shares the backend package", "horizontal via SKIP LOCKED", "none"],
+  ["postgres", "PostgreSQL", "system of record and queue", "internal"],
+];
+
+const tradeoffs = [
+  ["Modular monolith + worker", "Microservices", "Small team, shared transactions."],
+  ["Queue in PostgreSQL", "Redis, Celery, Kafka", "Transactional enqueue, one less moving part. Tens of actions per hour, not thousands per second."],
+  ["Relational graph + BFS", "Neo4j", "Up to about 10⁴ edges per workspace; recursive CTEs if it ever needs more."],
+  ["Refuse v2-versioned environments", "Implement the versions API", "Correct or nothing in v0.1."],
+  ["Management API only", "Read Flagsmith's database", "Flagsmith stays the source of truth and its upgrade path stays clean."],
+];
+---
+<Base title="Architecture" description="How FlagMesh works inside: intake, correlation, blast radius, role-based approvals, a PostgreSQL job queue, verified Flagsmith writes and a hash-chained audit log.">
+  <section class="wrap page-hero">
+    <span class="eyebrow">Architecture</span>
+    <h1>Small, boring, self-hostable</h1>
+    <p class="lead">Four containers and PostgreSQL. No message broker, no cloud services. Watch one outage move through the system, from alert to recovery; pause it or jump to any chapter.</p>
+  </section>
+
+  <section class="wrap">
+    <SystemMap />
+    <p class="subtle arch-note">Flagsmith stays the source of truth for flags. FlagMesh talks to it only through the Management API and Feature Health, never its database.</p>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <span class="eyebrow">Inside the API</span>
+      <h2>One codebase, clear seams</h2>
+      <p class="lead">Thin routers, services hold the logic, repositories hold the queries, adapters live in <code>integrations/</code>.</p>
+      <div class="grid g3 arch-mods">
+        {modules.map((m, i) => (
+          <article class="arch-card">
+            <span class="arch-num">{String(i + 1).padStart(2, "0")}</span>
+            <h3>{m.name}</h3>
+            <code class="arch-path">{m.path}</code>
+            <p>{m.text}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <span class="eyebrow">State machines</span>
+      <h2>Every state is explicit</h2>
+      <div class="arch-life">
+        {lifecycles.map((l) => (
+          <div class="life">
+            <div class="life-head"><h3>{l.name}</h3><p>{l.note}</p></div>
+            <div class="life-row">
+              {l.main.map((s, i) => (<><span class="pill" style={`--i:${i}`}>{s}</span>{i < l.main.length - 1 && <span class="arrow" aria-hidden="true" />}</>))}
+            </div>
+            {l.side.length > 0 && <div class="life-side">{l.side.map((s) => <span class="pill side">{s}</span>)}</div>}
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap arch-split">
+      <div>
+        <span class="eyebrow">Blast radius</span>
+        <h2>Walk the graph backwards</h2>
+        <p class="lead">When a resource fails, FlagMesh asks “who depends on this?” and follows edges outward, ring by ring.</p>
+        <ul class="arch-list">
+          <li><b>Depth limit 6</b>, configurable. Cheap at the expected 10⁴ edges per workspace.</li>
+          <li><b>Path confidence</b> is the weakest edge: verified, declared or inferred.</li>
+          <li><b>Coverage gaps</b> always returned: unmapped features, ownerless resources, edges older than 90 days, features with no fallback.</li>
+          <li><b>Honest output</b>: nothing declared means “nothing declared”, never “no impact”.</li>
+        </ul>
+      </div>
+      <figure class="arch-figure blast">
+        <svg viewBox="0 0 700 280" role="img" aria-label="Example: an AI provider fails; two services depend on it, and three features depend on those services. One feature has no fallback.">
+          {blastEdges.map(([a, b, c]) => {
+            const s = at(a!), t = at(b!);
+            return (<g class={`b-edge ${c}`} style={`--d:${t.d}`}><path d={`M${s.x + 140} ${s.y + 22} C ${s.x + 180} ${s.y + 22}, ${t.x - 40} ${t.y + 22}, ${t.x} ${t.y + 22}`} /><text x={(s.x + 140 + t.x) / 2} y={(s.y + t.y) / 2 + 26}>{c}</text></g>);
+          })}
+          {blast.map((n) => (
+            <g class={`b-node ${n.kind}`} style={`--d:${n.d}`}>
+              <rect x={n.x} y={n.y} width="140" height="44" rx="10" />
+              <text class="t" x={n.x + 12} y={n.y + 19}>{n.label}</text>
+              <text class="s" x={n.x + 12} y={n.y + 34}>{n.sub}</text>
+            </g>
+          ))}
+        </svg>
+        <figcaption>Depth 0 fails, depth 1 and 2 light up in turn. “Weekly digest” is flagged as a gap: no fallback declared.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap arch-split">
+      <figure class="arch-figure code">
+        <div class="code-top"><span /><span /><span /><b>job claim, simplified</b></div>
+<pre><code><span class="k">SELECT</span> * <span class="k">FROM</span> jobs
+ <span class="k">WHERE</span> status = <span class="s">'queued'</span>
+   <span class="k">AND</span> run_after &lt;= now()
+ <span class="k">ORDER BY</span> run_after
+ <span class="k">LIMIT</span> 1
+ <span class="k">FOR UPDATE SKIP LOCKED</span>;
+
+<span class="c">-- on failure</span>
+run_after = now() + <span class="s">min(2^attempts, 300)</span> s
+status    = attempts &gt;= max ? <span class="s">'dead'</span> : <span class="s">'queued'</span></code></pre>
+      </figure>
+      <div>
+        <span class="eyebrow">Job queue</span>
+        <h2>The queue is a table</h2>
+        <p class="lead">Approval and enqueue commit in one transaction, so an approved change is never lost and never queued twice.</p>
+        <ul class="arch-list">
+          <li><b>Idempotency key</b> on the request id. Retrying an approval cannot double-apply.</li>
+          <li><b>SKIP LOCKED</b> lets any number of workers run side by side without stepping on each other.</li>
+          <li><b>Backoff and dead letter</b>: 2ⁿ seconds capped at 300, then <code>dead</code> for a human to look at.</li>
+          <li><b>Flagsmith down?</b> Reads and incident work continue; execution retries and shows the failure.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <span class="eyebrow">Audit</span>
+      <h2>A log you can't quietly edit</h2>
+      <p class="lead">Each event's hash covers the previous hash plus its own canonical JSON. Writes are serialised per workspace with a PostgreSQL advisory lock, so the chain never forks.</p>
+      <div class="chain" id="chain">
+        {chain.map((c, i) => (
+          <article class="block" style={`--i:${i}`}>
+            <span class="seq">#{c.seq}</span>
+            <b>{c.action}</b>
+            <dl><dt>prev</dt><dd>{c.prev}</dd><dt>hash</dt><dd>{c.hash}</dd></dl>
+          </article>
+        ))}
+      </div>
+      <p class="formula"><code>hash = sha256(prev_hash ‖ canonical_json(event))</code> · change one byte anywhere and every later hash stops matching.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <span class="eyebrow">Security</span>
+      <h2>Defence in layers</h2>
+      <div class="grid g3 arch-sec">
+        {security.map(([t, d]) => <div class="arch-card"><h3>{t}</h3><p>{d}</p></div>)}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap arch-tables">
+      <div>
+        <span class="eyebrow">Deployment</span>
+        <h2>What runs</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Unit</th><th>Built with</th><th>Scales</th><th>Port</th></tr></thead>
+          <tbody>{units.map((u) => <tr><td><code>{u[0]}</code></td><td>{u[1]}</td><td>{u[2]}</td><td>{u[3]}</td></tr>)}</tbody>
+        </table></div>
+      </div>
+      <div>
+        <span class="eyebrow">Tradeoffs</span>
+        <h2>What we chose not to build</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Chose</th><th>Over</th><th>Why</th></tr></thead>
+          <tbody>{tradeoffs.map((t) => <tr><td><b>{t[0]}</b></td><td>{t[1]}</td><td>{t[2]}</td></tr>)}</tbody>
+        </table></div>
+      </div>
+      <p class="subtle">The full design record lives in <code>decisions/ARCHITECTURE.md</code> in the repository.</p>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .arch-note { margin-top: 14px; text-align: center; }
+  .arch-mods, .arch-sec { margin-top: 28px; }
+  .arch-card { position: relative; background: var(--surface); border: 1.5px solid var(--ink); border-radius: 16px; padding: 22px; box-shadow: 0 4px 0 var(--ink); transition: transform .15s, box-shadow .15s; }
+  .arch-card:hover { transform: translateY(-3px); box-shadow: 0 7px 0 var(--ink); }
+  .arch-card h3 { margin: 0 0 6px; font-size: 1.05rem; }
+  .arch-card p { margin: 10px 0 0; color: var(--text-muted); font-size: .92rem; line-height: 1.55; }
+  .arch-num { position: absolute; top: 18px; right: 20px; font: 600 .8rem "JetBrains Mono Variable", monospace; color: var(--text-subtle); }
+  .arch-path { display: inline-block; font-size: .74rem; color: var(--accent); background: var(--accent-soft); padding: 3px 8px; border-radius: 6px; }
+
+  .arch-life { display: grid; gap: 14px; margin-top: 28px; }
+  .life { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 8px 24px; align-items: center; padding: 20px 22px; border: 1.5px solid var(--ink); border-radius: 16px; background: var(--surface); }
+  .life-head { grid-row: span 2; }
+  .life-head h3 { margin: 0; font-size: 1.05rem; }
+  .life-head p { margin: 4px 0 0; color: var(--text-muted); font-size: .85rem; }
+  .life-row, .life-side { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .pill { font: 600 .8rem "JetBrains Mono Variable", monospace; padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--ink); background: var(--accent-soft); color: var(--text); animation: pill-glow 6s infinite; animation-delay: calc(var(--i, 0) * .9s); }
+  .pill.side { background: var(--surface); border-style: dashed; border-color: var(--border-strong); color: var(--text-muted); animation: none; }
+  .arrow { width: 22px; height: 2px; background: var(--ink); position: relative; }
+  .arrow::after { content: ""; position: absolute; right: -1px; top: -4px; border: 5px solid transparent; border-left-color: var(--ink); border-right: 0; }
+  @keyframes pill-glow { 0%, 12% { background: var(--highlight); color: var(--highlight-fg); } 20%, 100% { background: var(--accent-soft); color: var(--text); } }
+
+  .arch-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 48px; align-items: center; }
+  .arch-list { margin: 20px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .arch-list li { padding-left: 22px; position: relative; color: var(--text-muted); line-height: 1.55; }
+  .arch-list li::before { content: ""; position: absolute; left: 0; top: .55em; width: 9px; height: 9px; border-radius: 2px; background: var(--accent); }
+  .arch-list b { color: var(--text); }
+  .arch-figure { margin: 0; border: 1.5px solid var(--ink); border-radius: 18px; background: var(--surface); box-shadow: 0 5px 0 var(--ink); overflow: hidden; }
+  .arch-figure figcaption { padding: 0 20px 16px; font-size: .82rem; color: var(--text-subtle); }
+
+  .blast svg { display: block; width: 100%; height: auto; padding: 16px; font-family: "Inter Variable", sans-serif; }
+  .b-node rect { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; }
+  .b-node .t { font-size: 13px; font-weight: 700; fill: var(--text); }
+  .b-node .s { font-size: 10.5px; fill: var(--text-muted); }
+  .b-node, .b-edge { animation: ripple 5s infinite; animation-delay: calc(var(--d) * .7s); }
+  .b-node.gap rect { stroke: var(--unavailable); stroke-dasharray: 5 4; }
+  .b-edge path { fill: none; stroke: var(--ink); stroke-width: 1.6; }
+  .b-edge.declared path { stroke-dasharray: 6 4; } .b-edge.inferred path { stroke-dasharray: 2 4; }
+  .b-edge text { font: 500 10px "JetBrains Mono Variable", monospace; fill: var(--text-subtle); text-anchor: middle; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+  @keyframes ripple { 0% { opacity: .35; } 8%, 70% { opacity: 1; } 100% { opacity: .35; } }
+  .b-node.origin rect { fill: var(--unavailable-soft); stroke: var(--unavailable); }
+
+  .code { background: #15172b; color: #e7e5f3; }
+  .code-top { display: flex; align-items: center; gap: 6px; padding: 12px 16px; border-bottom: 1px solid #2a2c45; font-size: .78rem; color: #a6a3c2; }
+  .code-top span { width: 10px; height: 10px; border-radius: 50%; background: #3b3d5c; }
+  .code-top b { margin-left: 8px; font-weight: 500; font-family: "JetBrains Mono Variable", monospace; }
+  .code pre { background: transparent; color: #e7e5f3; border: 0; margin: 0; padding: 18px 20px 22px; overflow-x: auto; line-height: 1.6; font-size: .86rem; }
+  .code .k { color: #b9a4fb; font-weight: 600; } .code .s { color: #8fe3bf; } .code .c { color: #77749a; }
+
+  .chain { display: flex; align-items: stretch; gap: 0; margin-top: 28px; overflow-x: auto; padding: 6px 4px 14px; }
+  .block { flex: 1 0 200px; position: relative; padding: 16px; border: 1.5px solid var(--ink); border-radius: 14px; background: var(--surface); box-shadow: 0 4px 0 var(--ink); margin-right: 36px; animation: link 8s infinite; animation-delay: calc(var(--i) * 1.2s); }
+  .block:last-child { margin-right: 0; }
+  .block:not(:last-child)::after { content: ""; position: absolute; right: -37px; top: 50%; width: 36px; height: 2px; background: repeating-linear-gradient(90deg, var(--ink) 0 6px, transparent 6px 10px); }
+  .block .seq { font: 600 .75rem "JetBrains Mono Variable", monospace; color: var(--text-subtle); }
+  .block b { display: block; margin-top: 4px; font-family: "JetBrains Mono Variable", monospace; font-size: .88rem; }
+  .block dl { margin: 10px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font: .76rem "JetBrains Mono Variable", monospace; }
+  .block dt { color: var(--text-subtle); } .block dd { margin: 0; color: var(--text); }
+  @keyframes link { 0%, 10% { background: var(--highlight); color: var(--highlight-fg); } 18%, 100% { background: var(--surface); } }
+  .formula { margin-top: 10px; color: var(--text-muted); font-size: .9rem; }
+
+  .arch-tables { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .table-wrap { overflow-x: auto; margin-top: 18px; border: 1.5px solid var(--ink); border-radius: 14px; background: var(--surface); }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font: 600 .75rem "JetBrains Mono Variable", monospace; text-transform: uppercase; letter-spacing: .06em; color: var(--text-subtle); background: var(--bg); }
+  tr:last-child td { border-bottom: 0; }
+  td { color: var(--text-muted); } td b, td code { color: var(--text); }
+
+  @media (max-width: 900px) {
+    .arch-split { grid-template-columns: 1fr; gap: 28px; }
+    .life { grid-template-columns: 1fr; } .life-head { grid-row: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) { .pill, .b-node, .b-edge, .block { animation: none; } }
+</style>

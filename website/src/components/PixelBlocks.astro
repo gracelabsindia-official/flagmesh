@@ -1,0 +1,14 @@
+---
+// Decorative stepped squares at the edges of a section. Purely visual.
+---
+<div class="px" aria-hidden="true">
+  <i style="left:4%;top:0"></i><i style="left:0;top:110px"></i><i style="left:4%;top:220px"></i>
+  <i style="right:4%;top:0"></i><i style="right:0;top:110px"></i><i style="right:4%;top:220px"></i>
+</div>
+<style>
+  .px { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+  .px i { position: absolute; width: 104px; height: 104px; border-radius: 10px; background: var(--surface-3); opacity: .7; animation: px 9s ease-in-out infinite; }
+  .px i:nth-child(2n) { animation-delay: -3s; } .px i:nth-child(3n) { animation-delay: -6s; }
+  @keyframes px { 50% { opacity: .35; } }
+  @media (max-width: 1100px) { .px { display: none; } }
+</style>

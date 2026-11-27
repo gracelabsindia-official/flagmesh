@@ -1,0 +1,150 @@
+---
+import PixelLandscape from "../components/PixelLandscape.astro";
+import Base from "../layouts/Base.astro";
+import FlowDiagram from "../components/FlowDiagram.astro";
+import SystemMap from "../components/arch/SystemMap.astro";
+import PixelBlocks from "../components/PixelBlocks.astro";
+import ReadinessCheck from "../components/ReadinessCheck.astro";
+import RealOutages from "../components/RealOutages.astro";
+import "../styles/home.css";
+import { GET_STARTED_URL } from "../site";
+
+const tools = [
+  ["datadog", "Datadog", "Monitoring"], ["pagerduty", "PagerDuty", "On-call"], ["grafana", "Grafana", "Monitoring"],
+  ["prometheus", "Prometheus", "Monitoring"], ["opsgenie", "Opsgenie", "On-call"], ["incident_io", "incident.io", "Incidents"],
+  ["slack", "Slack", "Approvals"], ["microsoft", "Entra ID", "Sign-in"], ["google", "Google", "Sign-in"],
+];
+const caps = [
+  ["M4 12h4l3-8 4 16 3-8h2", "See what breaks", "You map which features use which services once. When one fails, FlagMesh traces it through, even a few steps away."],
+  ["M12 3v18M5 8h14M5 16h14", "Use the backup you built", "Flags flip to fallbacks your app already supports, like a second AI provider. No hot fixes at 3am."],
+  ["M7 12l3 3 7-7M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z", "Every role does its part", "Engineers propose, incident commanders approve, leadership sees the business view. Nobody approves their own change, not even an admin. Break-glass exists, and it is loudly recorded."],
+  ["M4 4h16v6H4zM4 14h16v6H4z", "Try it before it's real", "Every plan is dry-run against your live flags first, so you see exactly what will change."],
+  ["M20 6L9 17l-5-5", "Checks that it worked", "After each change FlagMesh reads Flagsmith again and only calls it done when the values match."],
+  ["M6 3h12v18l-6-4-6 4z", "A record nobody can edit", "Who, when and why, chained so tampering shows. Ready for the post-mortem and the auditor."],
+];
+const faq = [
+  ["What does FlagMesh do, in one line?", "When a service your app depends on breaks, it shows which features are affected and switches them to their backup with your Flagsmith flags, after a teammate approves."],
+  ["Do I need Flagsmith?", "Yes. Flagsmith holds your flags and FlagMesh asks it to change them. The quickstart runs a local Flagsmith, so you can try it all on a laptop."],
+  ["Does it find my dependencies by itself?", "No, you list them once. A map you wrote is one you can trust at 3am. FlagMesh then points out gaps, like features with no backup."],
+  ["Will it ever switch things on its own?", "Never. Alerts can open an incident, but every change needs one person to ask and a different person to approve."],
+  ["Where does my data go?", "Nowhere. FlagMesh runs on your servers, so your service map, alerts and keys stay with you."],
+  ["Is it ready for production?", "Version 0.1 is early. Try it against a test Flagsmith environment first, then decide."],
+];
+---
+<Base title="FlagMesh" description="When a service your app relies on breaks, FlagMesh shows which features are affected and switches them to their backup with Flagsmith, after a teammate approves. Runs on your own servers.">
+  <section class="hero3">
+    <PixelBlocks />
+    <div class="wrap hero3-in">
+      <a class="tag rise" href="/integrations/"><b>NEW</b> Approve fixes right from Slack</a>
+      <h1 class="rise" style="--d:60ms">Keep your app working<br />when a vendor goes down</h1>
+      <p class="hero-sub rise" style="--d:140ms">
+        FlagMesh spots which features a failing service affects, suggests the backup plan,
+        and switches your Flagsmith flags once a teammate says yes.
+      </p>
+      <div class="actions center-row rise" style="--d:220ms">
+        <a class="btn btn-primary" href={GET_STARTED_URL}>Get started</a>
+        <a class="btn btn-secondary" href="#try">Watch it work</a>
+      </div>
+      <p class="fine rise" style="--d:280ms">Runs on your own servers. One command: <code>make quickstart</code></p>
+      <div class="rise" style="--d:360ms"><FlowDiagram /></div>
+    </div>
+  </section>
+
+  <section class="tiles-band" aria-label="Works with">
+    <div class="tiles">
+      <div class="tiles-track">
+        {[...tools, ...tools].map(([logo, name]) => <span class="tile"><img src={`/integrations/${logo}.svg`} alt="" width="26" height="26" />{name}</span>)}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <PixelBlocks />
+    <div class="wrap center rel">
+      <span class="eyebrow">Built for the worst day</span>
+      <h2>Safe by default.<br />Honest under pressure.</h2>
+      <p class="lead">Six things FlagMesh does so a bad afternoon stays a small one.</p>
+      <div class="caps">
+        {caps.map(([d, t, p], i) => (
+          <article class="cap">
+            <div class="cap-top">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={d} /></svg>
+              <span>{String(i + 1).padStart(2, "0")}</span>
+            </div>
+            <h3>{t}</h3>
+            <p>{p}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section try" id="try">
+    <div class="wrap center">
+      <span class="eyebrow">See it work</span>
+      <h2>One outage, start to finish.</h2>
+      <p class="lead">An alert comes in, a backup is approved and switched on, then everything is put back. It plays on a loop; pause it or jump to any chapter.</p>
+    </div>
+    <div class="wrap"><SystemMap /></div>
+  </section>
+
+  <section class="section" id="real-data">
+    <div class="wrap center">
+      <span class="eyebrow">Live, and real</span>
+      <h2>It watches the vendors you rely on. Right now.</h2>
+      <p class="lead">FlagMesh follows the public status pages of about 70 services apps rely on, from AI providers to payments and hosting, and opens an incident the moment one of them posts. No outage today? Replay a real one from the past, update by update. Nothing here is made up.</p>
+    </div>
+    <div class="wrap"><RealOutages /></div>
+  </section>
+
+  <section class="section">
+    <div class="wrap how">
+      <div>
+        <h2>Three steps.<br />Set up once.</h2>
+        <ol class="circles">
+          <li><span>1</span><div><h3>Map it</h3><p>List your features and the services they use, with the backup for each.</p></div></li>
+          <li><span>2</span><div><h3>Connect alerts</h3><p>Point the monitoring and on-call tools you already use at FlagMesh.</p></div></li>
+          <li><span>3</span><div><h3>Approve the fix</h3><p>When something breaks, a teammate approves the backup plan, in FlagMesh or right from Slack, and FlagMesh does the rest.</p></div></li>
+        </ol>
+      </div>
+      <div class="tool-grid">
+        {tools.map(([logo, name, kind]) => <div><img src={`/integrations/${logo}.svg`} alt="" width="34" height="34" /><b>{name}</b><small>{kind}</small></div>)}
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <a class="strip" href="#readiness">
+      <span>How ready is your team for the next outage? Find out in 60 seconds.</span>
+      <span class="btn btn-primary">Take the check</span>
+    </a>
+  </section>
+
+  <section class="section" id="readiness">
+    <div class="wrap center">
+      <span class="eyebrow">Readiness check</span>
+      <h2>Six questions. One honest score.</h2>
+      <p class="lead">Get a score and the three things worth fixing first, then share it with your team.</p>
+      <ReadinessCheck />
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="narrow">
+      <h2 class="center">Questions people ask</h2>
+      <div class="faq">{faq.map(([q, a]) => <details><summary>{q}</summary><p>{a}</p></details>)}</div>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <div class="final">
+      <h2>Make the next outage boring.</h2>
+      <p>Run FlagMesh with a local Flagsmith and demo data in a couple of minutes. No account, no cloud, no sales call.</p>
+      <div class="actions center-row">
+        <a class="btn btn-primary" href={GET_STARTED_URL}>Get started</a>
+        <a class="btn btn-secondary" href="/how-it-works/">How it works</a>
+      </div>
+      <PixelLandscape />
+    </div>
+  </section>
+</Base>
