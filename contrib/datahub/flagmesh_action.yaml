@@ -1,0 +1,17 @@
+# DataHub Actions pipeline: dataset incidents and assertion results → FlagMesh.
+# Run: FLAGMESH_INTAKE_URL=https://<flagmesh>/api/v1/intake/datahub/<workspace> \
+#      FLAGMESH_INTAKE_TOKEN=<intake secret> datahub actions -c flagmesh_action.yaml
+name: flagmesh
+source:
+  type: kafka
+  config:
+    connection:
+      bootstrap: ${KAFKA_BOOTSTRAP_SERVER:-localhost:9092}
+      schema_registry_url: ${SCHEMA_REGISTRY_URL:-http://localhost:8081}
+# No filter: assertion results come as EntityChangeEvent_v1 (RUN) and incidents as
+# MetadataChangeLogEvent_v1 (incidentInfo); the action ignores every other event.
+action:
+  type: flagmesh_action:FlagMeshAction
+  config:
+    url: ${FLAGMESH_INTAKE_URL}
+    token: ${FLAGMESH_INTAKE_TOKEN}

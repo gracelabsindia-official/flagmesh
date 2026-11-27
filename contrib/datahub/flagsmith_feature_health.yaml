@@ -1,0 +1,20 @@
+# DataHub Actions pipeline: dataset incidents and assertion results → Flagsmith Feature Health.
+# Tag datasets in DataHub with flagsmith_feature:<flag name>. Works without FlagMesh.
+# Run: FLAGSMITH_FEATURE_HEALTH_URL=<provider webhook URL> datahub actions -c flagsmith_feature_health.yaml
+name: flagsmith_feature_health
+datahub:
+  server: ${DATAHUB_GMS_URL:-http://localhost:8080}
+  token: ${DATAHUB_GMS_TOKEN:-}
+source:
+  type: kafka
+  config:
+    connection:
+      bootstrap: ${KAFKA_BOOTSTRAP_SERVER:-localhost:9092}
+      schema_registry_url: ${SCHEMA_REGISTRY_URL:-http://localhost:8081}
+# No filter: assertion results come as EntityChangeEvent_v1 (RUN) and incidents as
+# MetadataChangeLogEvent_v1 (incidentInfo); the action ignores every other event.
+action:
+  type: flagmesh_action:FlagsmithFeatureHealthAction
+  config:
+    webhook_url: ${FLAGSMITH_FEATURE_HEALTH_URL}
+    environment: ${FLAGSMITH_ENVIRONMENT:-Production}
