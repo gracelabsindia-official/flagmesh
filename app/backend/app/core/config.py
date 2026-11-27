@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     @field_validator("database_url")
     @classmethod
     def _psycopg_driver(cls, url: str) -> str:
-        """Hosts such as Render hand out postgres:// URLs; SQLAlchemy needs the psycopg driver."""
+        """Hosts such as Railway hand out postgresql:// URLs; SQLAlchemy needs psycopg named."""
         for prefix in ("postgres://", "postgresql://"):
             if url.startswith(prefix):
                 return "postgresql+psycopg://" + url[len(prefix):]
