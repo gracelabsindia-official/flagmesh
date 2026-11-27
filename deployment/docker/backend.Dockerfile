@@ -13,8 +13,10 @@ COPY app/workers/worker.py ./worker.py
 
 RUN useradd --system --uid 10001 flagmesh
 USER flagmesh
+# PORT is set by hosts such as Render; Compose leaves it unset and maps 8000.
+ENV PORT=8000
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=3s --retries=5 \
-  CMD python -c "import urllib.request,sys; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/readyz', timeout=2)" || exit 1
-# uvicorn handles SIGTERM with graceful shutdown.
-CMD ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+  CMD python -c "import os,urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"PORT\"]}/api/v1/readyz', timeout=2)" || exit 1
+# uvicorn handles SIGTERM with graceful shutdown; exec keeps it PID 1 so it receives the signal.
+CMD ["sh", "-c", "exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port \"$PORT\""]
