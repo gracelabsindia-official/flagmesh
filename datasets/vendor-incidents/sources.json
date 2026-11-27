@@ -1,0 +1,110 @@
+{
+  "anthropic": {
+    "fetched_at": "2026-11-21T20:49:39+00:00",
+    "kind": "ai_provider",
+    "url": "https://status.anthropic.com/api/v2/incidents.json",
+    "use": "LLM API"
+  },
+  "cloudflare": {
+    "fetched_at": "2026-11-21T20:49:42+00:00",
+    "kind": "cloud_service",
+    "url": "https://www.cloudflarestatus.com/api/v2/incidents.json",
+    "use": "CDN, DNS and edge"
+  },
+  "cohere": {
+    "fetched_at": "2026-11-21T20:49:39+00:00",
+    "kind": "ai_provider",
+    "url": "https://status.cohere.com/api/v2/incidents.json",
+    "use": "LLM and embeddings API"
+  },
+  "digitalocean": {
+    "fetched_at": "2026-11-21T20:49:43+00:00",
+    "kind": "cloud_service",
+    "url": "https://status.digitalocean.com/api/v2/incidents.json",
+    "use": "Cloud infrastructure"
+  },
+  "discord": {
+    "fetched_at": "2026-11-21T20:49:46+00:00",
+    "kind": "vendor_api",
+    "url": "https://discordstatus.com/api/v2/incidents.json",
+    "use": "Chat and community API"
+  },
+  "elastic": {
+    "fetched_at": "2026-11-21T20:49:44+00:00",
+    "kind": "cloud_service",
+    "url": "https://status.elastic.co/api/v2/incidents.json",
+    "use": "Hosted search"
+  },
+  "flagsmith": {
+    "fetched_at": "2026-11-21T20:49:47+00:00",
+    "kind": "service",
+    "url": "https://status.flagsmith.com/api/v2/incidents.json",
+    "use": "Feature flags (Flagsmith Cloud)"
+  },
+  "github": {
+    "fetched_at": "2026-11-21T20:49:45+00:00",
+    "kind": "service",
+    "url": "https://www.githubstatus.com/api/v2/incidents.json",
+    "use": "Code hosting and CI"
+  },
+  "mailgun": {
+    "fetched_at": "2026-11-21T20:49:41+00:00",
+    "kind": "vendor_api",
+    "url": "https://status.mailgun.com/api/v2/incidents.json",
+    "use": "Transactional email"
+  },
+  "mongodb": {
+    "fetched_at": "2026-11-21T20:49:44+00:00",
+    "kind": "database",
+    "url": "https://status.mongodb.com/api/v2/incidents.json",
+    "use": "Hosted MongoDB (Atlas)"
+  },
+  "npm": {
+    "fetched_at": "2026-11-21T20:49:45+00:00",
+    "kind": "service",
+    "url": "https://status.npmjs.org/api/v2/incidents.json",
+    "use": "Package registry"
+  },
+  "openai": {
+    "fetched_at": "2026-11-21T20:49:38+00:00",
+    "kind": "ai_provider",
+    "url": "https://status.openai.com/api/v2/incidents.json",
+    "use": "LLM API"
+  },
+  "pinecone": {
+    "fetched_at": "2026-11-21T20:49:40+00:00",
+    "kind": "database",
+    "url": "https://status.pinecone.io/api/v2/incidents.json",
+    "use": "Vector database"
+  },
+  "plaid": {
+    "fetched_at": "2026-11-21T20:49:40+00:00",
+    "kind": "vendor_api",
+    "url": "https://status.plaid.com/api/v2/incidents.json",
+    "use": "Bank and payments data"
+  },
+  "sentry": {
+    "fetched_at": "2026-11-21T20:49:45+00:00",
+    "kind": "service",
+    "url": "https://status.sentry.io/api/v2/incidents.json",
+    "use": "Error monitoring"
+  },
+  "supabase": {
+    "fetched_at": "2026-11-21T20:49:43+00:00",
+    "kind": "database",
+    "url": "https://status.supabase.com/api/v2/incidents.json",
+    "use": "Hosted Postgres and auth"
+  },
+  "twilio": {
+    "fetched_at": "2026-11-21T20:49:40+00:00",
+    "kind": "vendor_api",
+    "url": "https://status.twilio.com/api/v2/incidents.json",
+    "use": "SMS and voice"
+  },
+  "vercel": {
+    "fetched_at": "2026-11-21T20:49:42+00:00",
+    "kind": "cloud_service",
+    "url": "https://www.vercel-status.com/api/v2/incidents.json",
+    "use": "Hosting and edge functions"
+  }
+}
