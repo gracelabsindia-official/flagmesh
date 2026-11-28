@@ -100,9 +100,12 @@ class Settings(BaseSettings):
     # Demo instances only: accounts printed on the login page so testers can sign in.
     # JSON list of DemoAccount objects (see above). Empty (the default) hides the link.
     demo_accounts: list[DemoAccount] = []
-    # Demo instances only: anyone may create an account in this workspace (slug) as an engineer,
-    # incident commander or leadership, never admin. Empty (the default) turns sign-up off.
-    self_signup_workspace: str | None = None
+    # Anyone may create an account: either a new company (a new workspace they own) or a seat
+    # in a company created that way, as engineer, incident commander or leadership, never admin.
+    self_signup: bool = False
+    # Comma-separated workspace slugs nobody can change (the public demo). Reads work; every
+    # write through the API is refused, and sign-up never offers them.
+    read_only_workspaces: str = ""
     # Shared Slack invite link shown to members who are not in the workspace's Slack yet.
     slack_invite_url: str | None = None
 
@@ -124,6 +127,9 @@ class Settings(BaseSettings):
     sso_allowed_domains: list[str] = []
     sso_default_workspace: str | None = None
     sso_default_role: str = "leadership"
+
+    def is_read_only(self, slug: str) -> bool:
+        return slug in {x.strip() for x in self.read_only_workspaces.split(",") if x.strip()}
 
 
 @lru_cache

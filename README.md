@@ -310,10 +310,14 @@ All sign-in options end in a 12-hour server-side session kept in an httpOnly coo
   `docker compose exec api python -m app.cli set-password --email you@example.com`.
 - **API token**: for automation and break-glass accounts, which keep working when the identity
   provider is down.
-- **Create an account** (demo instances): with `FLAGMESH_SELF_SIGNUP_WORKSPACE` set, the sign-in
-  page offers **Create an account**. Pick Engineer, Incident commander or Leadership (never
-  Admin); the account joins that workspace with that role and signs in straight away. Capped at
-  30 sign-ups an hour, logged as `member.self_registered`. Off by default.
+- **Create an account**: with `FLAGMESH_SELF_SIGNUP=true`, the sign-in page offers **Create an
+  account**. Either create a new company (you become its admin and connect your own Flagsmith
+  account; the server's Flagsmith is never shared with it) or join a company created that way as
+  Engineer, Incident commander or Leadership (never Admin). Capped at 30 sign-ups an hour, logged
+  as `member.self_registered`. Off by default.
+- **Read-only demo**: workspaces listed in `FLAGMESH_READ_ONLY_WORKSPACES` (for example `demo`)
+  can be opened by anyone with a demo account and changed by nobody. The API refuses every write
+  with `403 read_only`, the UI hides actions and shows a banner, and sign-up never offers them.
 
 **Company directory sync.** Team & access, **Directory** keeps the team in step with the
 directory you already run, so joiners, movers and leavers need no FlagMesh admin:

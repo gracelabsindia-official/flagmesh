@@ -1,9 +1,12 @@
-"""Self sign-up on demo instances, the Slack join prompt, and partial vendor incidents."""
+"""Self sign-up (new or existing company), the read-only demo, the Slack join prompt
+and partial vendor incidents."""
 
 import httpx
+from sqlalchemy import select
 
 from app.core.config import Settings, get_settings
 from app.database.base import session_factory
+from app.database.models import Workspace
 from app.integrations.slack import SlackClient, get_slack_factory
 from app.services import status_watch
 from tests.seed import seed_scenario_a
@@ -11,40 +14,70 @@ from tests.seed import seed_scenario_a
 PASSWORD = "a long enough password"
 
 
-def _open(ctx, **extra):
-    s = Settings(secret_key="s" * 40, self_signup_workspace="acme", **extra)
+def _open(ctx, joinable=True, **extra):
+    s = Settings(secret_key="s" * 40, self_signup=True, **extra)
     ctx.client.app.dependency_overrides[get_settings] = lambda: s
+    if joinable:
+        with session_factory()() as db:
+            db.scalar(select(Workspace).where(Workspace.slug == "acme")).open_signup = True
+            db.commit()
     return s
 
 
-def _register(ctx, role="engineer", email="new@example.com"):
-    return ctx.client.post("/api/v1/auth/register", json={
-        "email": email, "display_name": "New Person", "password": PASSWORD, "role": role})
+def _register(ctx, role="engineer", email="new@example.com", **company):
+    body = {"email": email, "display_name": "New Person", "password": PASSWORD, "role": role,
+            "company": "join", "workspace": "acme", **company}
+    return ctx.client.post("/api/v1/auth/register", json=body)
 
 
 def test_signup_is_off_by_default(ctx):
     ctx.client.app.dependency_overrides[get_settings] = lambda: Settings(secret_key="s" * 40)
     assert _register(ctx).status_code == 404
     assert ctx.client.get("/api/v1/auth/providers").json()["signup_roles"] == []
+    assert ctx.client.get("/api/v1/auth/companies").json() == []
 
 
-def test_signup_creates_a_member_with_the_picked_role_and_a_session(ctx):
+def test_joining_a_company_gives_the_picked_role_and_a_session(ctx):
     _open(ctx)
     assert ctx.client.get("/api/v1/auth/providers").json()["signup_roles"] == [
         "engineer", "commander", "leadership"]
+    assert ctx.client.get("/api/v1/auth/companies").json() == [{"slug": "acme", "name": "Acme"}]
     r = _register(ctx, role="commander")
     assert r.status_code == 201, r.text
     body = r.json()
     assert body["workspaces"] == [{"slug": "acme", "name": "Acme", "role": "commander"}]
     me = {"Authorization": f"Bearer {body['token']}"}
     assert ctx.client.get(ctx.url("/incidents"), headers=me).status_code == 200
-    # the new account signs in with its own password
     login = ctx.client.post("/api/v1/auth/login",
                             json={"email": "new@example.com", "password": PASSWORD})
     assert login.status_code == 200
     audit = ctx.client.get(ctx.url("/audit"), headers=ctx.owner).json()
     events = audit["items"] if isinstance(audit, dict) else audit
     assert any(e["action"] == "member.self_registered" for e in events)
+
+
+def test_creating_a_company_makes_you_its_admin_without_the_server_flagsmith(ctx):
+    _open(ctx, joinable=False)
+    r = _register(ctx, role="engineer", company="new", company_name="Globex Shop")
+    assert r.status_code == 201, r.text
+    ws = r.json()["workspaces"]
+    assert ws == [{"slug": "globex-shop", "name": "Globex Shop", "role": "admin"}]
+    me = {"Authorization": f"Bearer {r.json()['token']}"}
+    out = ctx.client.get("/api/v1/workspaces/globex-shop/me", headers=me).json()
+    assert out["integrations"]["flagsmith"]["configured"] is False
+    # the next person can join it; a second company with the same name gets its own slug
+    assert {"slug": "globex-shop", "name": "Globex Shop"} in ctx.client.get(
+        "/api/v1/auth/companies").json()
+    again = _register(ctx, email="b@example.com", company="new", company_name="Globex Shop")
+    assert again.json()["workspaces"][0]["slug"] == "globex-shop-2"
+
+
+def test_private_and_read_only_workspaces_cannot_be_joined(ctx):
+    _open(ctx, joinable=False)
+    assert _register(ctx).status_code == 404  # acme was made by an admin: private
+    _open(ctx, read_only_workspaces="acme")
+    assert ctx.client.get("/api/v1/auth/companies").json() == []
+    assert _register(ctx).status_code == 404
 
 
 def test_signup_never_grants_admin_and_rejects_duplicates_and_weak_passwords(ctx):
@@ -63,6 +96,23 @@ def test_a_signed_up_engineer_cannot_approve_or_administer(ctx):
     assert ctx.client.get(ctx.url("/members"), headers=me).status_code in (200, 403)
     assert ctx.client.post(ctx.url("/members"), headers=me, json={
         "email": "x@example.com", "role": "admin", "sign_in": "password"}).status_code == 403
+
+
+def test_a_read_only_workspace_can_be_read_but_not_changed(ctx, monkeypatch):
+    monkeypatch.setenv("FLAGMESH_READ_ONLY_WORKSPACES", "acme")
+    get_settings.cache_clear()
+    s = Settings(secret_key="s" * 40, read_only_workspaces="acme")
+    ctx.client.app.dependency_overrides[get_settings] = lambda: s
+    try:
+        assert ctx.client.get(ctx.url("/incidents"), headers=ctx.owner).status_code == 200
+        me = ctx.client.get(ctx.url("/me"), headers=ctx.owner).json()
+        assert me["workspace"]["read_only"] is True and me["permissions"] == ["read"]
+        r = ctx.client.post(ctx.url("/resources"), headers=ctx.owner,
+                            json={"key": "x", "name": "X", "kind": "vendor_api"})
+        assert r.status_code == 403 and r.json()["error"]["code"] == "read_only"
+    finally:
+        monkeypatch.delenv("FLAGMESH_READ_ONLY_WORKSPACES")
+        get_settings.cache_clear()
 
 
 def test_slack_me_says_whether_the_email_is_in_slack(ctx):

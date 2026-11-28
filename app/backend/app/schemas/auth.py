@@ -38,7 +38,8 @@ class ProvidersOut(BaseModel):
     providers: list[ProviderOut]
     # Only filled on demo instances (FLAGMESH_DEMO_ACCOUNTS).
     demo: list[DemoAccountOut] = []
-    # Self sign-up (FLAGMESH_SELF_SIGNUP_WORKSPACE): the roles a new account may pick.
+    # Self sign-up (FLAGMESH_SELF_SIGNUP): the roles a new account may pick when joining a
+    # company; creating a new company makes you its admin.
     signup_roles: list[str] = []
 
 
@@ -46,7 +47,10 @@ class RegisterIn(BaseModel):
     email: str = Field(min_length=3, max_length=320, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     display_name: str = Field(min_length=1, max_length=80)
     password: str = Field(min_length=12, max_length=256)
-    role: Literal["engineer", "commander", "leadership"]
+    role: Literal["engineer", "commander", "leadership"] = "engineer"
+    company: Literal["new", "join"] = "join"
+    company_name: str = Field(default="", max_length=120)
+    workspace: str = Field(default="", max_length=64)
 
 
 class SessionOut(BaseModel):

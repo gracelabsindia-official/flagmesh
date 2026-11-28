@@ -6,8 +6,9 @@ import { AlertCircle, ArrowRight, Eye, EyeOff } from "lucide-react";
 import { registerAccount, type SignInState } from "@/app/login/actions";
 import { cx } from "@/lib/cx";
 
-// Self sign-up, shown only when the server opens it (FLAGMESH_SELF_SIGNUP_WORKSPACE). The roles
-// come from the server; admin is never one of them. The backend decides, this only asks.
+// Self sign-up, shown only when the server opens it (FLAGMESH_SELF_SIGNUP). Create a new company
+// (you become its admin and connect your own Flagsmith) or join one created that way with a role
+// from the server; admin is never offered there. The demo is never listed: it is read-only.
 
 const INPUT = "h-10 w-full rounded-xl border border-border-strong bg-surface px-3.5 text-sm text-fg shadow-1 outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-subtle focus:border-accent focus:shadow-[0_0_0_4px_var(--accent-soft)]";
 
@@ -17,9 +18,12 @@ const ROLE_TEXT: Record<string, { label: string; line: string }> = {
   leadership: { label: "Leadership", line: "Business view: outage cost, readiness, budgets and requests." },
 };
 
-export function SignUpForm({ roles }: { roles: string[] }) {
+export type Company = { slug: string; name: string };
+
+export function SignUpForm({ roles, companies }: { roles: string[]; companies: Company[] }) {
   const [state, action, pending] = useActionState<SignInState, FormData>(registerAccount, { error: null });
   const [role, setRole] = useState(roles[0] ?? "engineer");
+  const [company, setCompany] = useState<"new" | "join">(companies.length ? "join" : "new");
   const [show, setShow] = useState(false);
   return (
     <form action={action} className="space-y-3">
@@ -32,13 +36,43 @@ export function SignUpForm({ roles }: { roles: string[] }) {
         <input id="su-email" name="email" type="email" autoComplete="email" placeholder="you@company.com" required className={INPUT} />
         <p className="text-xs text-subtle">Use the email you use in Slack, so you can approve and get alerts there.</p>
       </div>
-      <div className="space-y-1.5">
-        <label htmlFor="su-role" className="block text-[13px] font-medium">Your role</label>
-        <select id="su-role" name="role" value={role} onChange={(e) => setRole(e.target.value)} className={cx(INPUT, "appearance-auto")}>
-          {roles.map((r) => <option key={r} value={r}>{ROLE_TEXT[r]?.label ?? r}</option>)}
-        </select>
-        <p className="text-xs text-muted">{ROLE_TEXT[role]?.line}</p>
-      </div>
+      <fieldset className="space-y-1.5">
+        <legend className="mb-1.5 block text-[13px] font-medium">Company</legend>
+        <input type="hidden" name="company" value={company} />
+        <div role="radiogroup" aria-label="Company" className="grid grid-cols-2 gap-2">
+          {([["new", "Create a new company"], ["join", "Join an existing one"]] as const).map(([v, label]) => (
+            <button key={v} type="button" role="radio" aria-checked={company === v} disabled={v === "join" && !companies.length}
+              onClick={() => setCompany(v)}
+              className={cx("h-10 rounded-xl border px-2 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                company === v ? "border-accent bg-accent-soft text-accent" : "border-border-strong bg-surface hover:bg-surface-2")}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {company === "new" ? (
+          <>
+            <label htmlFor="su-company" className="sr-only">Company name</label>
+            <input id="su-company" name="company_name" placeholder="Company name, e.g. Northwind" required minLength={2} maxLength={120} className={INPUT} />
+            <p className="text-xs text-muted">You become its admin: connect your own Flagsmith, then invite your team or let them join here.</p>
+          </>
+        ) : (
+          <>
+            <label htmlFor="su-workspace" className="sr-only">Company to join</label>
+            <select id="su-workspace" name="workspace" required className={cx(INPUT, "appearance-auto")} defaultValue={companies[0]?.slug}>
+              {companies.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+            </select>
+          </>
+        )}
+      </fieldset>
+      {company === "join" && (
+        <div className="space-y-1.5">
+          <label htmlFor="su-role" className="block text-[13px] font-medium">Your role</label>
+          <select id="su-role" name="role" value={role} onChange={(e) => setRole(e.target.value)} className={cx(INPUT, "appearance-auto")}>
+            {roles.map((r) => <option key={r} value={r}>{ROLE_TEXT[r]?.label ?? r}</option>)}
+          </select>
+          <p className="text-xs text-muted">{ROLE_TEXT[role]?.line}</p>
+        </div>
+      )}
       <div className="space-y-1.5">
         <label htmlFor="su-password" className="block text-[13px] font-medium">Password</label>
         <div className="relative">

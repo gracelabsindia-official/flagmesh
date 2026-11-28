@@ -52,17 +52,22 @@ export async function signOut(): Promise<void> {
   redirect("/login");
 }
 
-/** Self sign-up on a demo instance: picks engineer, incident commander or leadership, never admin. */
+/** Self sign-up: a new company (you become its admin) or a role in a company made that way. */
 export async function registerAccount(_: SignInState, form: FormData): Promise<SignInState> {
   const email = String(form.get("email") ?? "").trim();
   const display_name = String(form.get("name") ?? "").trim();
   const password = String(form.get("password") ?? "");
-  const role = String(form.get("role") ?? "");
+  const company = form.get("company") === "new" ? "new" : "join";
+  const company_name = String(form.get("company_name") ?? "").trim();
+  const workspace = String(form.get("workspace") ?? "");
+  const role = String(form.get("role") ?? "engineer");
   if (!email || !display_name || !password) return { error: "Enter your name, email and a password." };
   if (password.length < 12) return { error: "Use at least 12 characters for the password." };
-  if (!["engineer", "commander", "leadership"].includes(role)) return { error: "Pick your role." };
+  if (company === "new" && company_name.length < 2) return { error: "Give your company a name." };
+  if (company === "join" && !workspace) return { error: "Pick the company to join." };
+  if (company === "join" && !["engineer", "commander", "leadership"].includes(role)) return { error: "Pick your role." };
   const { status, body } = await callApi("/auth/register", {
-    method: "POST", body: JSON.stringify({ email, display_name, password, role }),
+    method: "POST", body: JSON.stringify({ email, display_name, password, role, company, company_name, workspace }),
   });
   if (status !== 201) return { error: apiErrorMessage(status, body, "Could not create the account") };
   const target = await startSession(body as SessionPayload);

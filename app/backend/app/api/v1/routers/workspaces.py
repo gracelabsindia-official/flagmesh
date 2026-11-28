@@ -36,7 +36,8 @@ def _rows(session: Session, user: User) -> list[dict]:
     own = set(session.scalars(select(Connection.workspace_id).where(
         Connection.kind == "flagsmith", Connection.enabled.is_(True))))
     return [{"slug": ws.slug, "name": ws.name, "role": role,
-             "flagsmith": "own account" if ws.id in own else "server default"} for ws, role in rows]
+             "flagsmith": "own account" if ws.id in own
+             else "not connected" if ws.open_signup else "server default"} for ws, role in rows]
 
 
 @router.get("/workspaces")

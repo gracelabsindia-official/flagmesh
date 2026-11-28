@@ -3,7 +3,8 @@
 A workspace can point at its own Flagsmith account (Settings → Connections → Flagsmith account:
 API URL plus organisation API key, stored encrypted). Without one it uses the server default
 (FLAGSMITH_API_URL and FLAGSMITH_API_KEY). The default comes through `get_flagsmith_client`, so
-tests that override that dependency keep working.
+tests that override that dependency keep working. A company created through sign-up never gets
+the server default: it shows Flagsmith as not connected until it adds its own account.
 """
 
 from fastapi import Depends
@@ -31,8 +32,16 @@ def account_client(session: Session, workspace_id: str,
                            s.http_timeout_seconds)
 
 
+def _not_connected() -> FlagsmithClient:
+    return FlagsmithClient("http://flagsmith.invalid", None)
+
+
 def client_for_workspace(session: Session, workspace_id: str) -> FlagsmithClient:
-    return account_client(session, workspace_id) or get_flagsmith_client()
+    own = account_client(session, workspace_id)
+    if own:
+        return own
+    ws = session.get(Workspace, workspace_id)
+    return _not_connected() if ws is not None and ws.open_signup else get_flagsmith_client()
 
 
 def workspace_flagsmith(
@@ -40,4 +49,7 @@ def workspace_flagsmith(
     default: FlagsmithClient = Depends(get_flagsmith_client),
 ) -> FlagsmithClient:
     ws = session.scalar(select(Workspace).where(Workspace.slug == workspace))
-    return (account_client(session, ws.id) if ws else None) or default
+    own = account_client(session, ws.id) if ws else None
+    if own:
+        return own
+    return _not_connected() if ws is not None and ws.open_signup else default

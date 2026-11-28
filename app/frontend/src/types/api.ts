@@ -22,7 +22,7 @@ export type ResourceKind = (typeof RESOURCE_KINDS)[number];
 
 export interface Me {
   user: { id: string; email: string; display_name: string; break_glass: boolean };
-  workspace: { slug: string; name: string; required_approvals: number };
+  workspace: { slug: string; name: string; required_approvals: number; read_only?: boolean };
   role: string;
   permissions: string[];
   integrations: { flagsmith: { configured: boolean; ui_url?: string } };

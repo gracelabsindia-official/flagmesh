@@ -19,6 +19,9 @@ class Workspace(IdMixin, TimestampMixin, Base):
     # What one hour of a user-facing outage costs this business, set by an admin. Turns measured
     # minutes into a labelled money estimate on the leadership view; null shows no money at all.
     hour_cost: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Created through self sign-up ("create a new company"): listed on the sign-up form so
+    # teammates can join it. Workspaces made by an admin stay private.
+    open_signup: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 
 class User(IdMixin, TimestampMixin, Base):

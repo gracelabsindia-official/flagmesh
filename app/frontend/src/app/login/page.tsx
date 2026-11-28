@@ -7,7 +7,7 @@ import { Logo } from "@/components/layout/Logo";
 import { DemoCredentials, type DemoAccount } from "@/features/auth/DemoCredentials";
 import { LoginIllustration } from "@/features/auth/LoginIllustration";
 import { PasswordForm, TokenSection } from "@/features/auth/SignInForm";
-import { SignUpForm } from "@/features/auth/SignUpForm";
+import { type Company, SignUpForm } from "@/features/auth/SignUpForm";
 import { SsoButtons, type ProviderInfo } from "@/features/auth/SsoButtons";
 import { callApi } from "@/lib/session";
 
@@ -21,6 +21,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const info = status === 200 ? (body as { password: boolean; providers: ProviderInfo[]; demo?: DemoAccount[]; signup_roles?: string[] }) : null;
   const roles = info?.signup_roles ?? [];
   const signup = mode === "signup" && roles.length > 0;
+  const companies = signup ? await callApi("/auth/companies").then((r) => (r.status === 200 ? (r.body as Company[]) : [])) : [];
 
   return (
     <main id="main" className="fm-login-bg flex min-h-screen items-center justify-center p-3 sm:p-4">
@@ -44,7 +45,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
             {signup ? (
               <div className="mt-5 space-y-4">
-                <SignUpForm roles={roles} />
+                <SignUpForm roles={roles} companies={companies} />
                 <p className="text-center text-sm text-muted">Have an account? <Link href="/login" className="font-medium text-accent hover:underline">Sign in</Link></p>
               </div>
             ) : info === null ? (

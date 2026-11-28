@@ -52,9 +52,11 @@ def me(p: Principal = READ, flagsmith: FlagsmithClient = Depends(workspace_flags
         "user": {"id": p.user.id, "email": p.user.email, "display_name": p.user.display_name,
                  "break_glass": p.user.is_break_glass},
         "workspace": {"slug": p.workspace.slug, "name": p.workspace.name,
-                      "required_approvals": p.workspace.required_approvals},
+                      "required_approvals": p.workspace.required_approvals,
+                      "read_only": s.is_read_only(p.workspace.slug)},
         "role": p.role,
-        "permissions": permissions_for(p.role),
+        # A read-only workspace (the public demo) grants reading only, whatever the role.
+        "permissions": ["read"] if s.is_read_only(p.workspace.slug) else permissions_for(p.role),
         # Configuration status only; the key itself is never returned.
         "integrations": {"flagsmith": {"configured": flagsmith.configured,
                                       "ui_url": flagsmith_ui(s)}},

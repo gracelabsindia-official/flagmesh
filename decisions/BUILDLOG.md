@@ -3,6 +3,22 @@
 Factual record of what was built, how it was verified, and what is known to be missing.
 Entries are dated; results are copied from actual runs, not estimates.
 
+## 2026-11-28, companies at sign-up, read-only demo, redirect host
+
+- **Sign-up registers a company.** `POST /auth/register` takes `company: new | join`. New: a
+  workspace (`open_signup`, migration 0014) with the person as admin, audited
+  `workspace.created`; it shows Flagsmith as not connected until it adds its own account. Join:
+  `GET /auth/companies` lists sign-up companies only; admin-made and read-only workspaces are 404.
+  `FLAGMESH_SELF_SIGNUP_WORKSPACE` is replaced by `FLAGMESH_SELF_SIGNUP`.
+- **Read-only demo.** `FLAGMESH_READ_ONLY_WORKSPACES`: middleware refuses every non-GET under
+  `/workspaces/{slug}/` (assistant questions excepted) with `403 read_only`; `/me` returns
+  `read_only: true` and permissions `["read"]`; the app shell shows a banner. Demo accounts were
+  removed from Northwind, so they reach the demo only.
+- **0.0.0.0 redirect.** Route handlers built redirects from `req.url`, which is the container's
+  listen address; they now use the Host / X-Forwarded-Host header (`lib/requestUrl.ts`).
+- Verified: pytest `tests/test_self_signup.py` 10 passed; live API (new company → admin, demo
+  join 404, demo write 403 `read_only`); browser at localhost: sign-up form, banner, redirect.
+
 ## 2026-11-28, sign-up, Slack join prompt, budgets, partial vendor incidents
 
 - **Create an account.** `POST /auth/register`, on only when `FLAGMESH_SELF_SIGNUP_WORKSPACE` is
