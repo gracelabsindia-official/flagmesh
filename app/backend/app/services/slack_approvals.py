@@ -117,6 +117,22 @@ def _client(session: Session, s: Settings, ws: str, factory: SlackFactory):
     return cfg, factory(secrets_box.decrypt(s, cfg.bot_token_encrypted))
 
 
+def member_status(session: Session, s: Settings, ws: str, email: str,
+                  factory: SlackFactory) -> dict:
+    """Whether this email has a member in the connected Slack, for the always-on join prompt."""
+    cfg, client = _client(session, s, ws, factory)
+    if client is None:
+        return {"connected": False, "joined": None, "invite_url": s.slack_invite_url}
+    try:
+        client.user_by_email(email)
+        joined: bool | None = True
+    except SlackError as e:
+        joined = False if "users_not_found" in str(e) else None
+    except Exception:  # Slack unreachable: say nothing rather than guess
+        joined = None
+    return {"connected": True, "joined": joined, "invite_url": s.slack_invite_url}
+
+
 def _fmt(state: dict | None) -> str:
     if not state:
         return "unknown"

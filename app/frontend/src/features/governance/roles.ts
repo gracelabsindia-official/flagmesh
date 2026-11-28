@@ -2,7 +2,7 @@
 // decides. `home` only shapes which Command center views a role sees (all of it is readable data).
 
 export type RoleId = "admin" | "commander" | "engineer" | "leadership";
-export type Perm = "read" | "registry.write" | "incident.declare" | "incident.manage" | "action.propose" | "action.approve" | "workspace.admin" | "report.share" | "alert.channel" | "cost.write";
+export type Perm = "read" | "registry.write" | "incident.declare" | "incident.manage" | "action.propose" | "action.approve" | "workspace.admin" | "report.share" | "alert.channel" | "cost.write" | "budget.decide";
 export type HomeView = "leadership" | "oncall";
 
 export interface RoleInfo {
@@ -10,7 +10,7 @@ export interface RoleInfo {
   home: HomeView[]; perms: Perm[]; can: string[]; cannot: string[];
 }
 
-const ALL: Perm[] = ["read", "registry.write", "incident.declare", "incident.manage", "action.propose", "action.approve", "workspace.admin", "report.share", "alert.channel", "cost.write"];
+const ALL: Perm[] = ["read", "registry.write", "incident.declare", "incident.manage", "action.propose", "action.approve", "workspace.admin", "report.share", "alert.channel", "cost.write", "budget.decide"];
 
 export const ROLES: RoleInfo[] = [
   {
@@ -33,8 +33,8 @@ export const ROLES: RoleInfo[] = [
   },
   {
     id: "leadership", name: "Leadership", plural: "Leadership", summary: "Sees the business impact", who: "Executives, product and business owners",
-    home: ["leadership"], perms: ["read", "report.share", "alert.channel", "cost.write"],
-    can: ["See outage cost, risk, readiness and speed", "Set what services and features cost, decide vendor and budget requests", "Raise requests: a review, a backup, access", "Read incidents and the activity log", "Generate executive, reliability and vendor reports and share them"],
+    home: ["leadership"], perms: ["read", "report.share", "alert.channel", "cost.write", "budget.decide"],
+    can: ["See outage cost, risk, readiness and speed", "Set what services and features cost; add or cut budgets and answer budget requests", "Raise requests: a review, a backup, access", "Read incidents and the activity log", "Generate executive, reliability and vendor reports and share them"],
     cannot: ["Change flags, incidents or settings"],
   },
 ];

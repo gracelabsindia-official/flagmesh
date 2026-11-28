@@ -51,3 +51,20 @@ export async function signOut(): Promise<void> {
   jar.delete(WORKSPACE_COOKIE);
   redirect("/login");
 }
+
+/** Self sign-up on a demo instance: picks engineer, incident commander or leadership, never admin. */
+export async function registerAccount(_: SignInState, form: FormData): Promise<SignInState> {
+  const email = String(form.get("email") ?? "").trim();
+  const display_name = String(form.get("name") ?? "").trim();
+  const password = String(form.get("password") ?? "");
+  const role = String(form.get("role") ?? "");
+  if (!email || !display_name || !password) return { error: "Enter your name, email and a password." };
+  if (password.length < 12) return { error: "Use at least 12 characters for the password." };
+  if (!["engineer", "commander", "leadership"].includes(role)) return { error: "Pick your role." };
+  const { status, body } = await callApi("/auth/register", {
+    method: "POST", body: JSON.stringify({ email, display_name, password, role }),
+  });
+  if (status !== 201) return { error: apiErrorMessage(status, body, "Could not create the account") };
+  const target = await startSession(body as SessionPayload);
+  redirect(`${target}${target.includes("?") ? "&" : "?"}welcome=1`);
+}

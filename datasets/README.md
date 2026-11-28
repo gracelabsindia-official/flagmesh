@@ -50,6 +50,7 @@ incident, blast radius, backup proposal and approval flow run on a real timeline
 ```bash
 python datasets/replay_incident.py --list openai                # pick an incident
 python datasets/replay_incident.py openai --resource fireworks-ai --gap 5
+python datasets/replay_incident.py openai --resource openai --step 1     # open it, resolve later with --step 2 --step 3
 ```
 
 `--resource` is the FlagMesh service to report on (it must be registered); the default is the

@@ -20,6 +20,7 @@ import { api, ApiError } from "@/services/api";
 import type { Health, Resource } from "@/types/api";
 
 import { AskDialog, type AskPreset } from "../requests/AskDialog";
+import { BudgetDialog, BudgetLog } from "./Budget";
 import { CostField, ServiceSpend, usd } from "./Money";
 import { AskedFor, openFor, RequestBackup, RequestResource, WaitingBanner } from "./Nudge";
 import { ConnectStack } from "./ConnectStack";
@@ -74,6 +75,8 @@ export function ServicesPage({ ws }: { ws: string }) {
   const [preset, setPreset] = useState<AskPreset | null>(null);
   const reqs = useApi(() => api.teamRequests(ws, "open"), [ws], { pollMs: 30000 });
   const perms = data.data?.me.permissions ?? [];
+  const [budgetTick, setBudgetTick] = useState(0);
+  const [budgetFor, setBudgetFor] = useState<string | null>(null);
   const d0 = data.data;
   const exposedOf = (id: string) => d0 ? featuresUsing(d0.graph, id).filter((f) => !d0.fallbacks.some((b) => b.feature_id === f.node.id)).length : 0;
   const views: { id: View; label: string; test: (r: Resource) => boolean }[] = [
@@ -115,6 +118,7 @@ export function ServicesPage({ ws }: { ws: string }) {
             <>
               {perms.includes("registry.write") && <WaitingBanner ws={ws} reqs={reqs.data} kinds={["backup", "dependency"]} type="service" />}
               {(perms.includes("cost.write") || d.resources.some((r) => r.monthly_cost != null)) && <ServiceSpend resources={d.resources} usedBy={(id) => featuresUsing(d.graph, id).length} />}
+              <BudgetLog ws={ws} resources={d.resources} canDecide={perms.includes("budget.decide")} reloadKey={budgetTick} onChanged={data.reload} />
               <div className="mb-4 flex flex-wrap items-center gap-2">
                 {views.map((v) => (
                   <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => setView(v.id)}
@@ -165,6 +169,7 @@ export function ServicesPage({ ws }: { ws: string }) {
                     <section className="grid gap-3 sm:grid-cols-2">
                       <CostField key={open.id} label="Costs" unit="/ month" value={open.monthly_cost} canEdit={perms.includes("cost.write")}
                         onSave={async (v) => { await api.setServiceCost(ws, open.key, v); data.reload(); }} />
+                      {perms.includes("budget.decide") && <div><div className="text-xs text-subtle">Budget</div><Button className="mt-1 h-8" onClick={() => setBudgetFor(open.key)}>Add or cut</Button></div>}
                       <div><div className="text-xs text-subtle">Features at stake</div><div className="mt-0.5 tnum">{using.length}{exposedOf(open.id) ? <span className="text-degraded"> · {exposedOf(open.id)} no backup</span> : null}</div></div>
                       <div><div className="text-xs text-subtle">Type</div><div className="mt-0.5">{KIND_LABEL[open.kind] ?? open.kind}</div></div>
                       <div><div className="text-xs text-subtle">Owner</div><div className="mt-0.5">{open.owner_team ?? "Not set"}</div></div>
@@ -183,6 +188,8 @@ export function ServicesPage({ ws }: { ws: string }) {
                   </div>
                 )}
               </Drawer>
+              {budgetFor && <BudgetDialog ws={ws} open onClose={() => setBudgetFor(null)} initialKey={budgetFor} resources={d.resources}
+                onDone={() => { data.reload(); setBudgetTick((t) => t + 1); }} />}
             </>
           );
         }}

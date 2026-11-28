@@ -100,6 +100,8 @@ export const api = {
   setupFeature: (ws: string, body: { feature: FeatureInput; depends_on: string[]; backups: BackupInput[] }) =>
     post<{ feature: Feature; dependencies: number; backups: number }>(ws, "/features/setup", body),
   createResource: (ws: string, body: ResourceInput) => post<Resource>(ws, "/resources", body),
+  addDependency: (ws: string, featureKey: string, serviceKey: string) =>
+    post<unknown>(ws, "/dependencies", { source_kind: "feature", source_key: featureKey, target_key: serviceKey }),
   catalog: (ws: string) => request<{ id: string; name: string; use: string; kind: string; added: boolean }[]>(ws, "/catalog"),
   addFromCatalog: (ws: string, vendors: string[], criticality: string) => post<{ created: string[] }>(ws, "/catalog", { vendors, criticality }),
   importResources: (ws: string, rows: Record<string, string>[]) =>
@@ -155,6 +157,10 @@ export const api = {
   saveSlack: (ws: string, body: { channel_id: string; bot_token?: string; signing_secret?: string }) =>
     request<SlackConfig>(ws, "/slack", { method: "PUT", body: JSON.stringify(body) }),
   removeSlack: (ws: string) => request<SlackConfig>(ws, "/slack", { method: "DELETE" }),
+  slackMe: (ws: string) => request<{ connected: boolean; joined: boolean | null; invite_url: string | null }>(ws, "/slack/me"),
+  budgetDecisions: (ws: string) => request<BudgetDecision[]>(ws, "/budget"),
+  decideBudget: (ws: string, key: string, body: { change: "add" | "cut"; amount: number; reason: string; request_id?: string }) =>
+    request<BudgetDecision>(ws, `/budget/${encodeURIComponent(key)}`, { method: "POST", body: JSON.stringify(body) }),
   assistant: (ws: string) => request<AssistantConfig>(ws, "/assistant"),
   saveAssistant: (ws: string, body: { provider: AssistantProvider; model: string; base_url: string | null; api_key?: string }) =>
     request<AssistantConfig>(ws, "/assistant", { method: "PUT", body: JSON.stringify(body) }),
@@ -272,4 +278,10 @@ export interface BusinessReport {
 export interface UptimeReport {
   hours: number; buckets: number; start: string;
   services: { key: string; name: string; kind: string; health: string; slots: string[]; changes: number; healthy_share: number | null }[];
+}
+
+/** One leadership decision to add or cut what a service may spend a month (from the activity log). */
+export interface BudgetDecision {
+  key: string; name: string; change: "add" | "cut"; amount: number; before: number; after: number;
+  reason: string; request_id: string | null; at?: string; actor_id?: string;
 }

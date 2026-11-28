@@ -4,14 +4,15 @@
 import secrets
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.clock import as_utc, utcnow
 from app.core.config import Settings
-from app.core.errors import AppError, Unauthorized
+from app.core.errors import AppError, Conflict, Forbidden, NotFound, Unauthorized
 from app.database.models import (
     ApiToken,
+    AuditEvent,
     Membership,
     OidcLoginState,
     User,
@@ -20,7 +21,7 @@ from app.database.models import (
 )
 from app.domain.enums import Role
 from app.integrations import oidc
-from app.security.passwords import verify_password
+from app.security.passwords import hash_password, verify_password
 from app.security.tokens import display_prefix, generate_token, hash_token
 from app.services import audit, sso_config
 from app.services.audit import Actor
@@ -74,6 +75,42 @@ def password_login(session: Session, s: Settings, email: str, password: str) -> 
                 user.locked_until = utcnow() + timedelta(minutes=s.lockout_minutes)
             session.commit()
         raise Unauthorized(GENERIC_LOGIN_ERROR)
+    return _issue_session(session, s, user, "password")
+
+
+SIGNUP_ROLES = (Role.ENGINEER, Role.COMMANDER, Role.LEADERSHIP)
+SIGNUPS_PER_HOUR = 30
+
+
+def register(session: Session, s: Settings, email: str, display_name: str, password: str,
+             role: str) -> dict:
+    """Self sign-up on a demo instance: a new account in one workspace, never as admin."""
+    slug = s.self_signup_workspace
+    ws = session.scalar(select(Workspace).where(Workspace.slug == slug)) if slug else None
+    if ws is None:
+        raise NotFound("Sign-up is not open on this server")
+    if not s.password_login_enabled:
+        raise AppError("Password sign-in is disabled on this server; use single sign-on")
+    picked = Role(role)
+    if picked not in SIGNUP_ROLES:
+        raise Forbidden("Pick engineer, incident commander or leadership")
+    since = utcnow() - timedelta(hours=1)
+    recent = session.scalar(select(func.count(AuditEvent.seq)).where(
+        AuditEvent.workspace_id == ws.id, AuditEvent.action == "member.self_registered",
+        AuditEvent.at >= since)) or 0
+    if recent >= SIGNUPS_PER_HOUR:
+        raise AccountLocked("Too many new accounts right now. Try again in an hour.")
+    email = email.strip().lower()
+    if session.scalar(select(User).where(User.email == email)):
+        raise Conflict("An account with this email already exists. Sign in instead.")
+    user = User(email=email, display_name=display_name.strip()[:80] or email.split("@")[0],
+                password_hash=hash_password(password))
+    session.add(user)
+    session.flush()
+    session.add(Membership(user_id=user.id, workspace_id=ws.id, role=picked))
+    audit.record(session, workspace_id=ws.id, actor=Actor("user", user.id),
+                 action="member.self_registered", target_type="user", target_id=user.id,
+                 details={"role": picked.value})
     return _issue_session(session, s, user, "password")
 
 

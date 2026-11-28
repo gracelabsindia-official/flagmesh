@@ -24,6 +24,7 @@ import { CostField, FeatureExposure, usd } from "./Money";
 import { AskedFor, openFor, RequestBackup, RequestResource, WaitingBanner } from "./Nudge";
 import { NewFeatureDialog } from "./NewFeatureDialog";
 import { AddBackupDialog } from "./QuickDialogs";
+import { AddDependency } from "./AddDependency";
 
 const BAD: Health[] = ["compromised", "unavailable", "degraded"];
 type View = "all" | "risk" | "bare" | "safe";
@@ -281,6 +282,7 @@ export function FeaturesPage({ ws }: { ws: string }) {
                 link={fsLinkFor(opened.f, catalog.data, data.data?.me.integrations.flagsmith.ui_url)}
                 extra={<>
                   {canWrite && <AskedFor ws={ws} type="feature" k={opened.f.key} reqs={reqs.data} />}
+                  {canWrite && <AddDependency ws={ws} featureKey={opened.f.key} services={d.resources} linked={opened.deps.map((x) => x.id)} onAdded={data.reload} />}
                   <CostField key={opened.f.id} label="An hour down costs" unit="/ hour" value={opened.f.hour_cost} canEdit={canCost}
                     onSave={async (v) => { await api.setFeatureCost(ws, opened.f.key, v); data.reload(); }} />
                 </>} />}

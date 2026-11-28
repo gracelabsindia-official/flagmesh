@@ -15,6 +15,7 @@ import { ApiError, api } from "@/services/api";
 import type { Priority, TeamRequest, TeamRequestKind, TeamRequestStatus } from "@/types/api";
 
 import { AskDialog, KINDS } from "./AskDialog";
+import { BudgetDialog } from "../registry/Budget";
 
 import { nameOf, usePeople } from "../governance/people";
 import { roleName } from "../governance/roles";
@@ -43,8 +44,8 @@ export function RequestsPage({ ws }: { ws: string }) {
   const me = useApi(() => api.me(ws), [ws]);
   const people = usePeople(ws);
   const role = me.data?.role;
-  // Viewers only ask, so they start on what they asked for.
-  const view: View = picked ?? (role === "leadership" ? "mine" : "todo");
+  // Every role owns some kinds (leadership: vendor, budget and capacity requests).
+  const view: View = picked ?? "todo";
   const reqs = useApi(() => api.teamRequests(ws, view === "closed" ? "closed" : view === "mine" ? "all" : "open"), [ws, view], { pollMs: 10000 });
   const rows = (reqs.data ?? []).filter((r) => view === "todo" ? r.can_work : view === "mine" ? r.mine : true);
   const current = reqs.data?.find((r) => r.id === openId) ?? null;
@@ -55,7 +56,7 @@ export function RequestsPage({ ws }: { ws: string }) {
         help={<>Ask the team for anything: a question about a service or incident, a backup, a dependency, access. The role that owns the work picks it up and every step lands in the activity log.{role ? <> You are signed in as {roleName(role)}.</> : null}</>}
         actions={<Button variant="primary" onClick={() => setAsking(true)}><Plus size={15} aria-hidden /> Ask the team</Button>} />
       <LineTabs<View> className="mb-4" label="Request filter" value={view} onChange={setView}
-        tabs={[...(role === "leadership" ? [] : [{ id: "todo" as const, label: "For my role" }]), { id: "mine", label: "Asked by me" }, { id: "open", label: "All open" }, { id: "closed", label: "Closed" }]} />
+        tabs={[{ id: "todo", label: "For my role" }, { id: "mine", label: "Asked by me" }, { id: "open", label: "All open" }, { id: "closed", label: "Closed" }]} />
       <AsyncBlock state={{ ...reqs, data: reqs.data ? rows : null }} isEmpty={(d) => d.length === 0}
         empty={<EmptyState title={view === "todo" ? "Nothing waiting for your role" : view === "mine" ? "You haven't asked for anything yet" : "No requests here"}>
           Anyone in the workspace can ask. Requests go to the role that owns the work.
@@ -84,15 +85,18 @@ export function RequestsPage({ ws }: { ws: string }) {
         )}
       </AsyncBlock>
       <AskDialog ws={ws} open={asking} onClose={() => setAsking(false)} onDone={() => { setAsking(false); setView("mine"); reqs.reload(); }} />
-      <RequestDrawer ws={ws} r={current} meId={me.data?.user.id} people={people.data} onClose={() => setOpenId(null)} onChanged={reqs.reload} />
+      <RequestDrawer ws={ws} r={current} meId={me.data?.user.id} people={people.data} canBudget={me.data?.permissions.includes("budget.decide") ?? false} onClose={() => setOpenId(null)} onChanged={reqs.reload} />
     </div>
   );
 }
 
-function RequestDrawer({ ws, r, meId, people, onClose, onChanged }: {
-  ws: string; r: TeamRequest | null; meId?: string; people: Parameters<typeof nameOf>[0]; onClose: () => void; onChanged: () => void;
+function RequestDrawer({ ws, r, meId, people, canBudget, onClose, onChanged }: {
+  ws: string; r: TeamRequest | null; meId?: string; people: Parameters<typeof nameOf>[0]; canBudget: boolean; onClose: () => void; onChanged: () => void;
 }) {
   const [note, setNote] = useState("");
+  const [budget, setBudget] = useState(false);
+  const budgetable = Boolean(r && canBudget && r.kind === "resource" && r.subject_type === "service" && r.subject_key && r.can_close);
+  const services = useApi(() => budgetable ? api.resources(ws) : Promise.resolve([]), [ws, budgetable]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const act = async (status: Exclude<TeamRequestStatus, "open">) => {
@@ -112,7 +116,8 @@ function RequestDrawer({ ws, r, meId, people, onClose, onChanged }: {
           {r.can_withdraw && <Button disabled={busy} onClick={() => act("withdrawn")}>Withdraw</Button>}
           {r.can_work && r.status === "open" && <Button disabled={busy} onClick={() => act("in_progress")}>Pick it up</Button>}
           {closable && <Button disabled={busy || !note.trim()} title="Say why in the note" onClick={() => act("declined")}>Decline</Button>}
-          {closable && <Button variant="primary" disabled={busy} onClick={() => act("done")}>Mark done</Button>}
+          {budgetable && <Button variant="primary" disabled={busy} onClick={() => setBudget(true)}>Decide budget</Button>}
+          {closable && <Button variant={budgetable ? "secondary" : "primary"} disabled={busy} onClick={() => act("done")}>Mark done</Button>}
         </div>
       ) : undefined}>
       {r && (
@@ -134,6 +139,10 @@ function RequestDrawer({ ws, r, meId, people, onClose, onChanged }: {
             <p className="flex items-center gap-2 text-xs text-muted"><Inbox size={14} aria-hidden /> {k?.owner} or admins pick this up.</p>
           )}
           {error && <p role="alert" className="rounded-lg bg-unavailable-soft px-3 py-2 text-sm text-unavailable">{error}</p>}
+          {budgetable && budget && r && (
+            <BudgetDialog ws={ws} open onClose={() => setBudget(false)} onDone={onChanged} title={`Budget for: ${r.title}`}
+              resources={services.data ?? []} initialKey={r.subject_key} requestId={r.id} />
+          )}
         </div>
       )}
     </Drawer>

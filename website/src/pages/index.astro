@@ -4,10 +4,11 @@ import Base from "../layouts/Base.astro";
 import FlowDiagram from "../components/FlowDiagram.astro";
 import SystemMap from "../components/arch/SystemMap.astro";
 import PixelBlocks from "../components/PixelBlocks.astro";
+import FlagToggle from "../components/FlagToggle.astro";
 import ReadinessCheck from "../components/ReadinessCheck.astro";
 import RealOutages from "../components/RealOutages.astro";
 import "../styles/home.css";
-import { GET_STARTED_URL } from "../site";
+import { GET_STARTED_URL, SLACK_URL } from "../site";
 
 const tools = [
   ["datadog", "Datadog", "Monitoring"], ["pagerduty", "PagerDuty", "On-call"], ["grafana", "Grafana", "Monitoring"],
@@ -36,7 +37,7 @@ const faq = [
     <PixelBlocks />
     <div class="wrap hero3-in">
       <a class="tag rise" href="/integrations/"><b>NEW</b> Approve fixes right from Slack</a>
-      <h1 class="rise" style="--d:60ms">Keep your app working<br />when a vendor goes down</h1>
+      <h1 class="rise" style="--d:60ms">Keep your app <FlagToggle /> working<br />when a vendor goes down</h1>
       <p class="hero-sub rise" style="--d:140ms">
         FlagMesh spots which features a failing service affects, suggests the backup plan,
         and switches your Flagsmith flags once a teammate says yes.
@@ -143,6 +144,7 @@ const faq = [
       <div class="actions center-row">
         <a class="btn btn-primary" href={GET_STARTED_URL}>Get started</a>
         <a class="btn btn-secondary" href="/how-it-works/">How it works</a>
+        <a class="btn btn-secondary" href={SLACK_URL} rel="noreferrer"><img src="/integrations/slack.svg" alt="" width="16" height="16" /> Join our Slack</a>
       </div>
       <PixelLandscape />
     </div>

@@ -8,6 +8,7 @@ from app.api.v1.routers import (
     actions,
     assistant,
     auth,
+    budget,
     comms,
     connections,
     directory,
@@ -58,7 +59,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
 
     for module in (auth, assistant, workspace, registry, flagsmith, incidents, actions, intake,
                    slack, connections, insights, workspaces, members, directory, scim,
-                   team_requests, comms):
+                   team_requests, comms, budget):
         app.include_router(module.router, prefix="/api/v1")
     app.include_router(comms.public, prefix="/api/v1")
     return app

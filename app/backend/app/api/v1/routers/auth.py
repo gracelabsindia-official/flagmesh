@@ -22,6 +22,7 @@ from app.schemas.auth import (
     PasswordLoginIn,
     ProviderOut,
     ProvidersOut,
+    RegisterIn,
     SessionOut,
     SsoConfigIn,
     SsoConfigOut,
@@ -49,7 +50,16 @@ def list_providers(session: Session = Depends(get_session), s: Settings = Depend
                    for p in sso_config.effective(session, s).values()],
         demo=[DemoAccountOut(**d.model_dump()) for d in s.demo_accounts
               if d.method != "password" or s.password_login_enabled],
+        signup_roles=[r.value for r in auth_service.SIGNUP_ROLES]
+        if s.self_signup_workspace and s.password_login_enabled else [],
     )
+
+
+@router.post("/auth/register", response_model=SessionOut, status_code=201)
+def register(body: RegisterIn, session: Session = Depends(get_session),
+             s: Settings = Depends(get_settings)):
+    return auth_service.register(session, s, body.email, body.display_name, body.password,
+                                 body.role)
 
 
 @router.post("/auth/login", response_model=SessionOut)

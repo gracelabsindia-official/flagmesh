@@ -3,6 +3,46 @@
 Factual record of what was built, how it was verified, and what is known to be missing.
 Entries are dated; results are copied from actual runs, not estimates.
 
+## 2026-11-28, sign-up, Slack join prompt, budgets, partial vendor incidents
+
+- **Create an account.** `POST /auth/register`, on only when `FLAGMESH_SELF_SIGNUP_WORKSPACE` is
+  set. Roles engineer, commander, leadership (admin is a 422), 12+ character password, duplicate
+  email 409, 30 sign-ups an hour, audited as `member.self_registered`. The sign-in page shows
+  **Create an account** with a role picker only when the server offers roles.
+- **Join Slack prompt.** `GET /slack/me` says whether the signed-in email has a member in the
+  connected Slack (`users.lookupByEmail`); unknown stays unknown. The app shell shows the prompt
+  with `FLAGMESH_SLACK_INVITE_URL` until it is true.
+- **Budget decisions.** New permission `budget.decide` (leadership, admin). `POST /budget/{service}`
+  adds to or cuts a service's monthly budget with a reason, optionally closing the engineer's
+  "vendor, budget or capacity" request; `GET /budget` lists decisions from the activity log.
+  Services page shows them; leadership gets **Add or cut** there and **Decide budget** on requests.
+- **Partial vendor incidents.** Statuspage components are read; when a vendor's incident names
+  only parts that are not its API (Claude for Microsoft 365 on claude.ai) and the service is the
+  API, the service goes DEGRADED with "Partial for this service", not UNAVAILABLE. A service is
+  treated as an API by its kind (`ai_provider`, `vendor_api`) or "api" in its key or name, and a
+  firing signal is re-evaluated each poll, so health follows a scope change instead of sticking.
+- **Imported features get dependencies.** The feature drawer has an "It depends on…" picker
+  (one click per service, `POST /dependencies`), so features imported from Flagsmith flags can be
+  mapped without the API.
+- **Leadership requests.** Leadership gets the "For my role" tab on Requests (budget requests
+  land there), defaulting to the to-do list.
+- **Join our Slack.** The workspace's shared invite link is set in `.env` (the app's join
+  prompt now has a **Join Slack** button), in the README, and on the website footer and closing call to action.
+- **Replay one update at a time.** `replay_incident.py --step N` (repeatable) sends only those
+  updates, so an outage can be opened, worked and resolved in separate steps; titles carry the
+  vendor's name ("OpenAI: …").
+- Verified: backend pytest all pass, `ruff check` clean; frontend lint, typecheck, 17 tests pass.
+
+## 2026-11-28, website hero flag
+
+- **Flip the flag.** The home page headline carries a pixel-art toggle (`FlagToggle.astro`, same
+  art as the app's sign-in scene). Flipping it swaps the site accent from purple to amber, the way
+  a flag swaps what users see; the choice is kept per browser (`fm-accent`). A real `switch` with
+  `aria-checked`, works from the keyboard.
+- Verified: `astro check` 0 errors, `npm run build` 8 pages, file lengths OK; at 390 px in light
+  and dark, Enter on the focused toggle sets `data-accent="orange"`, no horizontal scroll, no
+  console errors.
+
 ## 2026-11-22 (afternoon), Flagsmith up front, no invented data
 
 - **No invented data.** `seed_demo.py` now seeds the example app only (features, services,

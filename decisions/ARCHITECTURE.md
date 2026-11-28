@@ -192,7 +192,7 @@ unhealthy, where Flagsmith users already look.
 | admin | all, including workspace settings, connections and members |
 | commander | declare and manage incidents, propose and approve backups (incident commander); every report template; share reports; channel alerts |
 | engineer | edit the registry (features, services, links, vendor catalog, bulk import, feature import from Flagsmith flags, Backstage catalogs or spreadsheets), set costs (`cost.write`), declare incidents, propose backups; post-incident and vendor risk reports; alerts by email or Slack DM only |
-| leadership | read (business view), raise requests, set costs and decide vendor or budget requests (`cost.write`, `resource` requests); executive, reliability and vendor risk reports; share reports (`report.share`); channel alerts (`alert.channel`) |
+| leadership | read (business view), raise requests, set costs (`cost.write`), add or cut service budgets and answer vendor or budget requests (`budget.decide`, `resource` requests); executive, reliability and vendor risk reports; share reports (`report.share`); channel alerts (`alert.channel`) |
 
 Nobody approves their own change, whatever the role. Members are managed through
 `/workspaces/{ws}/members` (`routers/members.py`, `services/members.py`): every member can list

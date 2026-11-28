@@ -1,6 +1,7 @@
 """API schemas for interactive sign-in."""
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -37,6 +38,15 @@ class ProvidersOut(BaseModel):
     providers: list[ProviderOut]
     # Only filled on demo instances (FLAGMESH_DEMO_ACCOUNTS).
     demo: list[DemoAccountOut] = []
+    # Self sign-up (FLAGMESH_SELF_SIGNUP_WORKSPACE): the roles a new account may pick.
+    signup_roles: list[str] = []
+
+
+class RegisterIn(BaseModel):
+    email: str = Field(min_length=3, max_length=320, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    display_name: str = Field(min_length=1, max_length=80)
+    password: str = Field(min_length=12, max_length=256)
+    role: Literal["engineer", "commander", "leadership"]
 
 
 class SessionOut(BaseModel):

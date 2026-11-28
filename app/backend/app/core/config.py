@@ -100,6 +100,11 @@ class Settings(BaseSettings):
     # Demo instances only: accounts printed on the login page so testers can sign in.
     # JSON list of DemoAccount objects (see above). Empty (the default) hides the link.
     demo_accounts: list[DemoAccount] = []
+    # Demo instances only: anyone may create an account in this workspace (slug) as an engineer,
+    # incident commander or leadership, never admin. Empty (the default) turns sign-up off.
+    self_signup_workspace: str | None = None
+    # Shared Slack invite link shown to members who are not in the workspace's Slack yet.
+    slack_invite_url: str | None = None
 
     # Microsoft Entra ID (single tenant). Redirect URI: {public_url}/auth/sso/callback
     oidc_microsoft_tenant_id: str | None = None

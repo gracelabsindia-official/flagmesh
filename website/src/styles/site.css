@@ -132,3 +132,5 @@ main:focus { outline: none; }
 /* Dark theme: several brand marks are navy or deep purple and vanish on a dark page. Every
    integration logo sits on a light chip there (the product does the same with its logo tiles). */
 [data-theme="dark"] img[src*="/integrations/"]:not(.fd-logos img) { background: #f4f3ef; border-radius: 7px; padding: 3px; box-sizing: content-box; }
+[data-accent="orange"] .btn-primary { background: var(--amber); color: #15172b; }
+[data-accent="orange"] .btn-primary:hover { background: var(--amber-hover); }
