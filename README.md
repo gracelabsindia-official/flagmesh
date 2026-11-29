@@ -49,11 +49,65 @@ under pressure go to the wrong environment, skip review and leave no record.
   <img src="website/public/screenshots/blast-radius.webp" alt="Blast radius of a vendor outage" width="49%" />
 </p>
 
+## Quick start
+
+> **You need:** [Docker](https://docs.docker.com/get-docker/) with Compose v2, Python 3.10+ and Git.
+> No Flagsmith account needed: a self-hosted Flagsmith comes with it.
+
+**1. Clone**
+
+```bash
+git clone https://github.com/gracelabsindia-official/flagmesh.git
+cd flagmesh
+```
+
+**2. Start everything** (first run builds the images, a few minutes)
+
+```bash
+python scripts/quickstart.py up        # or: make up
+```
+
+This writes `.env` with fresh secrets, starts FlagMesh and Flagsmith, and wires them together with an
+example app: services, features and their backups.
+
+**3. Open it**
+
+| What | Where |
+| --- | --- |
+| FlagMesh | http://localhost:3000 (choose **Use a demo account**) |
+| Flagsmith | http://localhost:8000 (login in `.flagmesh/credentials.txt`) |
+| API docs | http://localhost:8080/api/v1/docs |
+
+**4. Break something real**
+
+```bash
+python datasets/replay_incident.py openai --resource fireworks-ai --gap 300
+```
+
+A real past OpenAI outage arrives as live alerts. Sign in as the **Engineer** and propose the
+backups, then as the **Incident commander** approve them, and watch the flags change in Flagsmith.
+The full walk-through is in [Try it](#try-it).
+
+<details>
+<summary><b>Stop, reset, or use your own Flagsmith</b></summary>
+
+```bash
+python scripts/quickstart.py status    # what is running
+python scripts/quickstart.py down      # stop, keep data
+python scripts/quickstart.py nuke --yes  # stop and delete local data
+```
+
+To use Flagsmith Cloud or your own Flagsmith, copy [.env.example](.env.example) to `.env`, set
+`FLAGMESH_FLAGSMITH_API_URL` and `FLAGMESH_FLAGSMITH_API_KEY` (an Organisation API key), and run
+`docker compose up -d --build`. Every setting is explained in `.env.example`.
+
+</details>
+
 > v0.1. See [decisions/BUILDLOG.md](decisions/BUILDLOG.md) for exactly what is verified.
 
 ## Contents
 
-- [In 60 seconds](#in-60-seconds) · [How it uses Flagsmith](#how-it-uses-flagsmith) · [Try it](#try-it) · [Using it](#using-it)
+- [Quick start](#quick-start) · [In 60 seconds](#in-60-seconds) · [How it uses Flagsmith](#how-it-uses-flagsmith) · [Try it](#try-it) · [Using it](#using-it)
 - [Connections](#connections) · [Slack approvals](#slack-approvals) · [Alerts and reports](#alerts-and-reports) · [Real outage data](#real-outage-data)
 - [Sign-in](#sign-in) · [Assistant](#assistant) · [Deploy](#deploy) · [Repository](#repository) · [Development](#development)
 
