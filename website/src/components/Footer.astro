@@ -1,12 +1,11 @@
 ---
 import Logo from "./Logo.astro";
-import { GET_STARTED_URL, SLACK_URL } from "../site";
+import { SLACK_URL, DEMO_URL, GITHUB_URL, VIDEO_URL } from "../site";
 
-// Five even columns (brand + four link lists) and one legal row. Only pages on this site, plus
-// Flagsmith: the repository link is added when the project is published.
+// Five even columns (brand + four link lists) and one legal row.
 const cols: { title: string; links: [string, string][] }[] = [
   { title: "Product", links: [["Overview", "/product/"], ["How it works", "/how-it-works/"], ["Use cases", "/use-cases/"], ["Integrations", "/integrations/"]] },
-  { title: "Engineering", links: [["Architecture", "/architecture/"], ["See it work", "/#try"], ["Get started", GET_STARTED_URL]] },
+  { title: "Engineering", links: [["Architecture", "/architecture/"], ["Live demo", DEMO_URL], ["Demo video", VIDEO_URL], ["GitHub", GITHUB_URL]] },
   { title: "Reliability", links: [["Real outages", "/#real-data"], ["Readiness check", "/#readiness"]] },
   { title: "Project", links: [["About", "/about/"], ["Join our Slack", SLACK_URL], ["Built on Flagsmith", "https://www.flagsmith.com/"]] },
 ];
@@ -18,7 +17,7 @@ const year = new Date().getFullYear();
       <a class="brand" href="/"><Logo size={22} /> FlagMesh</a>
       <p class="muted">Switch users to a safe backup when a vendor fails, approved by the right role, with a tamper-evident log.</p>
       <div class="fm-foot-tags">
-        <span class="fm-foot-tag"><img src="/integrations/github.svg" alt="" width="14" height="14" /> Open source · Apache-2.0</span>
+        <a class="fm-foot-tag" href={GITHUB_URL} rel="noreferrer"><img src="/integrations/github.svg" alt="" width="14" height="14" /> Open source · Apache-2.0</a>
         <span class="fm-foot-tag"><span class="fm-foot-dot" aria-hidden="true"></span> Live status watch</span>
         <a class="fm-foot-tag" href={SLACK_URL} rel="noreferrer"><img src="/integrations/slack.svg" alt="" width="14" height="14" /> Join our Slack</a>
       </div>

@@ -55,7 +55,7 @@ under pressure go to the wrong environment, skip review and leave no record.
 
 - [In 60 seconds](#in-60-seconds) · [How it uses Flagsmith](#how-it-uses-flagsmith) · [Try it](#try-it) · [Using it](#using-it)
 - [Connections](#connections) · [Slack approvals](#slack-approvals) · [Alerts and reports](#alerts-and-reports) · [Real outage data](#real-outage-data)
-- [Sign-in](#sign-in) · [Assistant](#assistant) · [Deploy](#deploy-railway-and-vercel) · [Repository](#repository) · [Development](#development)
+- [Sign-in](#sign-in) · [Assistant](#assistant) · [Deploy](#deploy) · [Repository](#repository) · [Development](#development)
 
 ## In 60 seconds
 
@@ -407,45 +407,27 @@ or any OpenAI-compatible API (OpenAI, Azure OpenAI, a local Ollama). The key is 
 `FLAGMESH_SECRET_KEY` on the server and never sent back to a browser. Only the question and the
 page description go to the provider, not workspace data.
 
-## Deploy: Railway and Vercel
+## Deploy
 
-The backend (Postgres, API, worker) runs on Railway; the UI runs on Vercel from `app/frontend`.
-The browser only ever talks to Vercel: the Next.js server calls the API server-to-server, so
-session cookies stay first-party and no CORS setup is needed.
+FlagMesh ships as Docker images (`deployment/docker`): the API, the worker (same image as the
+API, runs `python worker.py`), the Next.js UI and Postgres. Run them with the Compose file on a
+VM, or on any container platform:
 
-1. **Railway project.** New Project, Deploy PostgreSQL. Then add two services from this GitHub
-   repository, `flagmesh-api` and `flagmesh-worker`. In each service's Settings, set
-   **Config-as-code** to `deployment/railway/api.json` or `deployment/railway/worker.json`.
-   The API runs `alembic upgrade head` before each deploy and is health-checked on
-   `/api/v1/readyz`; the worker runs `python worker.py` from the same image.
-2. **Variables on `flagmesh-api`:**
-   - `FLAGMESH_DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (the `postgresql://` URL is
-     rewritten to the psycopg driver)
-   - `FLAGMESH_ENVIRONMENT` = `production`
-   - `FLAGMESH_SECRET_KEY` = output of `python -c "import secrets; print(secrets.token_urlsafe(48))"`
-   - `FLAGMESH_FLAGSMITH_API_KEY` = your Flagsmith Organisation API key
-   - `FLAGMESH_PUBLIC_URL`: set in step 4
+1. **Postgres** (managed or a container). Set `FLAGMESH_DATABASE_URL` on the API and worker.
+2. **API**: `deployment/docker/backend.Dockerfile`. It listens on `$PORT` (8000 by default) and
+   is health-checked on `/api/v1/readyz`. Run `alembic upgrade head` before each release.
+3. **Worker**: the same image with `python worker.py`; it needs no public address.
+4. **UI**: `deployment/docker/frontend.Dockerfile`, with `FLAGMESH_API_URL` pointing at the API.
+   The browser only talks to the UI; the Next.js server calls the API server-to-server, so
+   session cookies stay first-party and no CORS setup is needed.
 
-   Then Settings, Networking, **Generate Domain** (the API listens on Railway's `PORT`).
-3. **Variables on `flagmesh-worker`**, referencing the API so they stay in step:
-   `FLAGMESH_DATABASE_URL` = `${{Postgres.DATABASE_URL}}`, and
-   `${{flagmesh-api.FLAGMESH_SECRET_KEY}}`, `${{flagmesh-api.FLAGMESH_FLAGSMITH_API_KEY}}`,
-   `${{flagmesh-api.FLAGMESH_PUBLIC_URL}}` for the variables of the same name. The worker needs
-   no domain.
-4. **Vercel.** Add New, Project, this repository, **Root Directory** `app/frontend`
-   (framework Next.js is detected; `vercel.json` pins the commands). Environment variable
-   `FLAGMESH_API_URL` = the API's Railway domain, e.g. `https://flagmesh-api.up.railway.app`.
-   Deploy, then set `FLAGMESH_PUBLIC_URL` on `flagmesh-api` to the Vercel URL and redeploy
-   both Railway services. Register `{FLAGMESH_PUBLIC_URL}/auth/sso/callback` with your identity
-   provider if you use SSO.
-5. Create the first workspace and admin from the API service (`railway ssh`, or
-   `railway run` locally):
-   `python -m app.cli bootstrap --workspace acme --name "Acme" --email ops@example.com`
-   (prints a token once), then `python -m app.cli set-password --email ops@example.com`.
-
-Optional settings from `.env.example` (SMTP, OIDC, Cloudflare Radar, Slack) go on
-`flagmesh-api`, and on `flagmesh-worker` too for those the worker uses (SMTP, Slack). Without
-SMTP, email is off and the UI says so. Leave `FLAGMESH_DEMO_ACCOUNTS` empty in production.
+Set on the API and worker: `FLAGMESH_ENVIRONMENT=production`, `FLAGMESH_SECRET_KEY`
+(`python -c "import secrets; print(secrets.token_urlsafe(48))"`), `FLAGMESH_FLAGSMITH_API_KEY`
+and `FLAGMESH_PUBLIC_URL` (the UI's address). Register `{FLAGMESH_PUBLIC_URL}/auth/sso/callback`
+with your identity provider if you use SSO. Create the first workspace and admin with
+`python -m app.cli bootstrap --workspace acme --name "Acme" --email ops@example.com`, then
+`python -m app.cli set-password --email ops@example.com`. Optional settings (SMTP, OIDC, Slack)
+are in `.env.example`. Leave `FLAGMESH_DEMO_ACCOUNTS` empty in production.
 
 ## Repository
 

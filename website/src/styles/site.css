@@ -45,6 +45,7 @@ img, svg { max-width: 100%; }
 .nav a:hover, .nav a[aria-current="page"] { color: var(--text); background: var(--surface-2); }
 .menu-btn { display: none; margin-left: auto; background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 6px 10px; font: inherit; font-size: 0.9rem; }
 .theme-btn { flex-shrink: 0; background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--text-muted); width: 34px; height: 34px; cursor: pointer; display: grid; place-items: center; }
+.gh-btn:hover, .theme-btn:hover { color: var(--text); border-color: var(--text-muted); }
 @media (max-width: 900px) {
   .menu-btn { display: block; }
   .nav { display: none; position: absolute; top: 64px; border-radius: 14px; border: 1px solid var(--border-strong); left: 0; right: 0; flex-direction: column; background: var(--surface); border-bottom: 1px solid var(--border); padding: 8px 16px 16px; }

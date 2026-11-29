@@ -8,7 +8,7 @@ import FlagToggle from "../components/FlagToggle.astro";
 import ReadinessCheck from "../components/ReadinessCheck.astro";
 import RealOutages from "../components/RealOutages.astro";
 import "../styles/home.css";
-import { GET_STARTED_URL, SLACK_URL } from "../site";
+import { GET_STARTED_URL, SLACK_URL, DEMO_URL, GITHUB_URL, VIDEO_URL } from "../site";
 
 const tools = [
   ["datadog", "Datadog", "Monitoring"], ["pagerduty", "PagerDuty", "On-call"], ["grafana", "Grafana", "Monitoring"],
@@ -43,8 +43,9 @@ const faq = [
         and switches your Flagsmith flags once a teammate says yes.
       </p>
       <div class="actions center-row rise" style="--d:220ms">
-        <a class="btn btn-primary" href={GET_STARTED_URL}>Get started</a>
-        <a class="btn btn-secondary" href="#try">Watch it work</a>
+        <a class="btn btn-primary" href={DEMO_URL} rel="noreferrer">Try the live demo</a>
+        <a class="btn btn-secondary" href={VIDEO_URL} rel="noreferrer"><svg width="18" height="13" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#ff0033" /><path d="M11 5.5v9l8-4.5Z" fill="#fff" /></svg> Watch the demo video</a>
+        <a class="btn btn-secondary" href={GITHUB_URL} rel="noreferrer"><img src="/integrations/github.svg" alt="" width="16" height="16" /> GitHub</a>
       </div>
       <p class="fine rise" style="--d:280ms">Runs on your own servers. One command: <code>make quickstart</code></p>
       <div class="rise" style="--d:360ms"><FlowDiagram /></div>

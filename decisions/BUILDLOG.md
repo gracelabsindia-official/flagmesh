@@ -581,10 +581,8 @@ clean. **Not checked:** Airflow 2.x, DataHub Cloud's event source.
 - **Website** (`website/`, Astro 7): 9 pages plus 404, static, no third-party scripts.
 - **Deployment**: `docker compose up --build` from the repository root (postgres, migrate, api,
   worker, frontend; optional `flagsmith` and `website` profiles).
-  Hosted: Railway for the backend (`deployment/railway/api.json` with pre-deploy migrations,
-  `worker.json`; Postgres from Railway) and Vercel for
-  `app/frontend` (`vercel.json`; standalone output only outside Vercel). The API listens on
-  `$PORT` and `postgres://` database URLs are rewritten to the psycopg driver.
+  Hosted deploys run the same images; the API listens on `$PORT` and `postgres://` database
+  URLs are rewritten to the psycopg driver.
 - **Docs**: `decisions/` (this file, ARCHITECTURE, PRODUCT-CHARTER), `docs/research/`
   (findings, incidents), `docs/design/design-system.md`, `.claude/skills/flagmesh-ui`.
 

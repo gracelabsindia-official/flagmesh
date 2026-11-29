@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
-  // Standalone output is for the Docker image; Vercel (VERCEL=1) packages the app itself.
-  output: process.env.VERCEL ? undefined : "standalone",
+  // Standalone output is what the Docker image runs.
+  output: "standalone",
   poweredByHeader: false,
   async headers() {
     return [
