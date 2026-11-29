@@ -457,3 +457,13 @@ python scripts/validation/check_file_lengths.py
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). FlagMesh is an independent project and is not affiliated
 with Flagsmith.
+
+## Star history
+
+<a href="https://star-history.com/#gracelabsindia-official/flagmesh&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=gracelabsindia-official/flagmesh&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=gracelabsindia-official/flagmesh&type=Date" />
+    <img alt="Star history chart for FlagMesh" src="https://api.star-history.com/svg?repos=gracelabsindia-official/flagmesh&type=Date" />
+  </picture>
+</a>
