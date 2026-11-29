@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { LogOut, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 import { signOut } from "@/app/login/actions";
 import { Assistant } from "@/features/assistant/Assistant";
 import { LiveEventsProvider, LivePill, NotificationBell } from "@/features/live/LiveEvents";
+import { ReadOnlyBanner } from "@/features/auth/ReadOnlyBanner";
+import { JoinSlackBanner } from "@/features/slack/JoinSlackBanner";
 import { cx } from "@/lib/cx";
 
 import { CommandPalette } from "./CommandPalette";
@@ -140,7 +142,7 @@ export function AppShell({ ws, children }: { ws: string; children: ReactNode }) 
             <Assistant ws={ws} />
           </div>
         </header>
-        <main id="main" className="mx-auto w-full max-w-[1600px] flex-1 px-4 pb-6 pt-6 lg:px-10">{children}</main>
+        <main id="main" className="mx-auto w-full max-w-[1600px] flex-1 px-4 pb-6 pt-6 lg:px-10">{me.data?.workspace.read_only && <ReadOnlyBanner />}<Suspense fallback={null}><JoinSlackBanner ws={ws} /></Suspense>{children}</main>
       </div>
     </div>
     </LiveEventsProvider>

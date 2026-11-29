@@ -16,6 +16,7 @@ class Permission(StrEnum):
     REPORT_SHARE = "report.share"  # public report links, sending reports outside the app
     ALERT_CHANNEL = "alert.channel"  # alerts into shared Slack channels or Teams
     COST_WRITE = "cost.write"  # what a service costs a month, what an hour of a feature down costs
+    BUDGET_DECIDE = "budget.decide"  # add or cut a service's monthly budget, answer budget requests
 
 
 _ALL = set(Permission)
@@ -40,8 +41,9 @@ ROLE_PERMISSIONS: dict[Role, set[Permission]] = {
     # Leadership: the business view. Reads everything; raises requests (open to every role).
     # They share reports with the board and get alerts in a leadership channel. They own the
     # budget, so they set costs (engineers too: they know the vendor bills).
+    # Budget decisions (add or cut what a service may spend) are theirs alone, with admins.
     Role.LEADERSHIP: {Permission.READ, Permission.REPORT_SHARE, Permission.ALERT_CHANNEL,
-                      Permission.COST_WRITE},
+                      Permission.COST_WRITE, Permission.BUDGET_DECIDE},
 }
 
 
@@ -57,6 +59,7 @@ _PHRASES: dict[Permission, str] = {
     Permission.REPORT_SHARE: "share reports outside FlagMesh",
     Permission.ALERT_CHANNEL: "send alerts to a shared channel",
     Permission.COST_WRITE: "set costs",
+    Permission.BUDGET_DECIDE: "decide budgets",
 }
 
 

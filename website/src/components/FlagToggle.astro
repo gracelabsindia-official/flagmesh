@@ -1,0 +1,57 @@
+---
+// Pixel-art flag toggle in the hero. Flipping it swaps the site's accent between purple and
+// orange, the way a feature flag swaps what users see. Choice is kept per browser.
+const px = 4; // one pixel-art cell in SVG units
+const body: [number, number, number][] = [
+  // [row, fromCol, toCol] for the pill outline (rounded with stepped corners), 30 x 14 cells
+  [0, 4, 25], [1, 2, 27], [2, 1, 28], [3, 1, 28], [4, 0, 29], [5, 0, 29], [6, 0, 29], [7, 0, 29],
+  [8, 0, 29], [9, 0, 29], [10, 1, 28], [11, 1, 28], [12, 2, 27], [13, 4, 25],
+];
+const knob: [number, number, number][] = [
+  [2, 3, 8], [3, 2, 9], [4, 1, 10], [5, 1, 10], [6, 1, 10], [7, 1, 10], [8, 1, 10], [9, 1, 10],
+  [10, 2, 9], [11, 3, 8],
+];
+---
+<button class="ftg" type="button" role="switch" aria-checked="false" aria-label="Flip the flag to change the page's colour" title="Flip the flag">
+  <svg viewBox={`0 0 ${30 * px} ${14 * px}`} shape-rendering="crispEdges" aria-hidden="true">
+    <g class="ftg-out">{body.map(([r, a, b]) => <rect x={a * px} y={r * px} width={(b - a + 1) * px} height={px} />)}</g>
+    <g class="ftg-in">{body.slice(1, -1).map(([r, a, b]) => <rect x={(a + 1) * px} y={r * px} width={(b - a - 1) * px} height={px} />)}</g>
+    <rect class="ftg-shine" x={9 * px} y={2 * px} width={7 * px} height={px} />
+    <g class="ftg-spark"><rect x={6 * px} y={4 * px} width={px} height={3 * px} /><rect x={5 * px} y={5 * px} width={3 * px} height={px} /></g>
+    <g class="ftg-knob">
+      <g class="ftg-k-out">{knob.map(([r, a, b]) => <rect x={(a + 16) * px} y={r * px} width={(b - a + 1) * px} height={px} />)}</g>
+      <g class="ftg-k-in">{knob.slice(1, -1).map(([r, a, b]) => <rect x={(a + 17) * px} y={r * px} width={(b - a - 1) * px} height={px} />)}</g>
+      <rect class="ftg-k-hi" x={19 * px} y={4 * px} width={2 * px} height={2 * px} />
+    </g>
+  </svg>
+</button>
+
+<script>
+  const btn = document.querySelector<HTMLButtonElement>(".ftg");
+  const root = document.documentElement;
+  const sync = () => btn?.setAttribute("aria-checked", String(root.dataset.accent === "orange"));
+  sync();
+  btn?.addEventListener("click", () => {
+    const next = root.dataset.accent === "orange" ? "" : "orange";
+    if (next) root.dataset.accent = next; else delete root.dataset.accent;
+    try { localStorage.setItem("fm-accent", next); } catch {}
+    sync();
+  });
+</script>
+
+<style>
+  .ftg { font: inherit; display: inline-block; vertical-align: -0.12em; margin: 0 0.08em; padding: 0; border: 0; background: none; cursor: pointer; width: 2.3em; line-height: 0; border-radius: 0.3em; }
+  .ftg svg { width: 100%; height: auto; overflow: visible; }
+  .ftg:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+  .ftg-out, .ftg-k-out { fill: var(--ink); }
+  .ftg-in { fill: var(--amber, var(--accent)); transition: fill .25s; }
+  .ftg-shine { fill: #fff; opacity: .28; }
+  .ftg-spark { fill: #fff; transition: opacity .2s; }
+  .ftg-k-in { fill: #f4f2ff; }
+  .ftg-k-hi { fill: #fff; }
+  .ftg-knob { transition: transform .32s cubic-bezier(.3, 1.5, .5, 1); }
+  .ftg[aria-checked="true"] .ftg-knob { transform: translateX(-56px); }
+  .ftg[aria-checked="true"] .ftg-spark { opacity: 0; }
+  .ftg:hover .ftg-knob { filter: brightness(1.04); }
+  @media (prefers-reduced-motion: reduce) { .ftg-knob, .ftg-in { transition: none; } }
+</style>

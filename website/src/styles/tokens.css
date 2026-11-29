@@ -99,3 +99,21 @@
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-2: 0 8px 24px rgb(0 0 0 / 0.5);
 }
+
+/* Flipped hero flag (FlagToggle): orange accent instead of purple, per browser. */
+[data-accent="orange"] {
+  --accent: #c25a00;
+  --accent-hover: #a34b00;
+  --accent-soft: #fff1de;
+  --accent-fg: #ffffff;
+  --hero-2: #8a3d00;
+  --nav-active: rgb(251 166 60 / 0.22);
+}
+[data-theme="dark"][data-accent="orange"] {
+  --accent: #fbad4b;
+  --accent-hover: #fcc276;
+  --accent-soft: #2f2112;
+  --accent-fg: #0e0f12;
+}
+/* The flipped flag's bright amber, on fills where ink text keeps contrast. */
+[data-accent="orange"] { --amber: #f7a823; --amber-hover: #f09612; }

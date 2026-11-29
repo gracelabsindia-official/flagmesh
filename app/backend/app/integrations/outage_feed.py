@@ -139,7 +139,8 @@ def _statuspage(src: Source, d: Any) -> list[Item]:
             status=i.get("status"), ongoing=i.get("status") not in DONE,
             started_at=_iso(i.get("started_at") or i.get("created_at")),
             updated_at=_iso(i.get("updated_at")), detail=latest.get("body") or "",
-            url=i.get("shortlink") or f"{src.home}/incidents/{i.get('id')}"))
+            url=i.get("shortlink") or f"{src.home}/incidents/{i.get('id')}",
+            components=[c.get("name") for c in i.get("components") or [] if c.get("name")][:12]))
     return out
 
 

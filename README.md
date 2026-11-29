@@ -1,40 +1,181 @@
+<div align="center">
+
+<img src="docs/assets/flagmesh-logo.svg" alt="FlagMesh logo" width="96" />
+
 # FlagMesh
 
-**Kill switches that know what broke.** Open-source, self-hosted incident response for teams
-using [Flagsmith](https://www.flagsmith.com/).
+**Kill switches that know what broke.**
+
+Open-source, self-hosted incident response for teams using [Flagsmith](https://www.flagsmith.com/).
+
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Flagsmith 2.287.0](https://img.shields.io/badge/Flagsmith-2.287.0%20self--hosted-6633ff.svg)](https://github.com/Flagsmith/flagsmith)
+![Python 3.11](https://img.shields.io/badge/Python-3.11-3776ab.svg?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/API-FastAPI-009688.svg?logo=fastapi&logoColor=white)
+![Next.js](https://img.shields.io/badge/UI-Next.js-000000.svg?logo=nextdotjs&logoColor=white)
+![Version](https://img.shields.io/badge/version-v0.1-informational.svg)
+
+**[▶ Demo video](https://youtu.be/EncPt3MILJk)** &nbsp;·&nbsp;
+**[Live demo](https://demo.flagmesh.gracelabs.in)** &nbsp;·&nbsp;
+**[Website](https://flagmesh.gracelabs.in)** &nbsp;·&nbsp;
+**[Join our Slack](https://join.slack.com/t/flagmesh/shared_invite/zt-4inxbjouo-6spPizhjCcOc6oIgDcbjCg)**
+
+<a href="https://youtu.be/EncPt3MILJk"><img src="https://img.youtube.com/vi/EncPt3MILJk/maxresdefault.jpg" alt="Watch the FlagMesh demo video" width="720" /></a>
+
+</div>
+
+---
+
+## Why FlagMesh
 
 **The problem.** A shared dependency fails: an AI vendor, a search cluster, a payment provider.
 Several features break at once, and during the incident nobody can say quickly which flags lean
 on that dependency, which ones have a safe fallback, or who may change them. Flag changes made
 under pressure go to the wrong environment, skip review and leave no record.
 
-**What FlagMesh does.** Three ideas: your **features** depend on **services**, and each feature
-has a **backup**, a flag change that keeps it safe when one of those services fails.
+**What FlagMesh does.** Your **features** depend on **services**, and each feature has a
+**backup**: a Flagsmith flag change that keeps it safe when one of those services fails.
 
-1. **Set up once.** In the app, add your services (vendors, AI providers, databases), then your
-   features: pick each one's Flagsmith flag (or create it from FlagMesh), tick the services it
-   needs, and describe its backup ("when the AI provider fails, switch `ai_summary_provider` to
-   `anthropic`").
-2. **Detect.** Alerts from Datadog, PagerDuty, Opsgenie, incident.io, Grafana, Alertmanager,
-   Airflow, DataHub or a signed webhook mark a service as degraded. A service with no evidence
-   stays UNKNOWN; it is never shown as healthy.
-3. **Respond.** FlagMesh shows which features are affected (the blast radius, with paths and
-   confidence) and dry-runs their backups against your live flags. Each role does its part: an
-   **engineer** proposes, the **incident commander** approves in the app or with one tap in
-   **Slack**, **leadership** follows the business view, and nobody approves their own change.
-   FlagMesh then applies the change through Flagsmith's API, reads it back to verify, marks the flag unhealthy in Flagsmith, and records everything in a tamper-evident
-   activity log. Recovery puts every flag back the same way and marks it healthy.
+| | Step | What happens |
+| --- | --- | --- |
+| 1 | **Set up once** | Add your services (vendors, AI providers, databases) and features. Pick each feature's Flagsmith flag (or create it from FlagMesh), tick the services it needs, and describe its backup: "when the AI provider fails, switch `ai_summary_provider` to `anthropic`". |
+| 2 | **Detect** | Alerts from Datadog, PagerDuty, Opsgenie, incident.io, Grafana, Alertmanager, Airflow, DataHub, a signed webhook, or about 70 public status pages mark a service as degraded. A service with no evidence stays **UNKNOWN**, never healthy. |
+| 3 | **Respond** | FlagMesh shows the blast radius (affected features, with paths and confidence) and dry-runs each backup against your live flags. The **engineer** proposes, the **incident commander** approves in the app or with one tap in **Slack**, **leadership** follows the business view. Nobody approves their own change. |
+| 4 | **Apply and prove** | FlagMesh writes the change through Flagsmith's Management API, reads it back to verify, marks the flag Unhealthy in Flagsmith Feature Health, and records everything in a hash-chained activity log. |
+| 5 | **Recover** | Every flag goes back to exactly what it was, and Health clears. |
+
+<p align="center">
+  <img src="website/public/screenshots/overview.webp" alt="FlagMesh command center" width="49%" />
+  <img src="website/public/screenshots/blast-radius.webp" alt="Blast radius of a vendor outage" width="49%" />
+</p>
+
+## Quick start
+
+Everything runs on your machine with Docker: FlagMesh, Postgres, a mail inbox and a
+self-hosted Flagsmith. No cloud accounts and no API keys needed.
+
+### 1. Requirements
+
+| Tool | Version | Check |
+| --- | --- | --- |
+| Docker Desktop / Docker Engine | with Compose v2, running | `docker compose version` |
+| Python | 3.10 or newer | `python --version` (`python3` on macOS/Linux) |
+| Git | any | `git --version` |
+
+Free ports: **3000** (FlagMesh UI), **8080** (FlagMesh API), **8000** (Flagsmith), **8025** (mail inbox).
+About 4 GB of free RAM for Docker.
+
+### 2. Clone and start
+
+```bash
+git clone https://github.com/gracelabsindia-official/flagmesh.git
+cd flagmesh
+python scripts/quickstart.py up          # or: make up
+```
+
+The first run builds the images and takes a few minutes. The script then:
+
+1. writes `.env` with freshly generated secrets (never committed);
+2. starts Postgres, the API, the worker, the UI, a mail inbox and Flagsmith 2.287.0;
+3. sets up Flagsmith through its API: a project, three flags and Feature Health;
+4. creates a FlagMesh workspace with demo services, features, backups and one account per role;
+5. prints the sign-in details and saves them to `.flagmesh/credentials.txt`.
+
+Running `up` again is safe: it keeps your data, secrets and accounts.
+
+### 3. Open it
+
+| What | URL | Sign in |
+| --- | --- | --- |
+| FlagMesh | http://localhost:3000 | **Use a demo account**, then pick a role |
+| Flagsmith | http://localhost:8000 | email and password in `.flagmesh/credentials.txt` |
+| API docs | http://localhost:8080/api/v1/docs | |
+| Mail inbox | http://localhost:8025 | email alerts and reports land here |
+
+Use `localhost`, not `127.0.0.1`, so the sign-in cookie works.
+
+### 4. Run a real outage end to end
+
+```bash
+python datasets/replay_incident.py openai --resource fireworks-ai --gap 300
+```
+
+1. A real past OpenAI outage arrives as live alerts, one status update every 5 minutes.
+2. Sign in as the **Engineer**, open the incident, **Mark suspected**, and propose both backups.
+3. Sign in as the **Incident commander** and approve in **Approvals**.
+4. In Flagsmith (Demo app, Production): `ai_summary_provider` now serves `anthropic`,
+   `doc_enrichment` is off, and the flag's **Health** tab links back to the incident.
+5. When OpenAI posts "resolved", propose and approve recovery: the flags go back exactly.
+
+Want proof without a browser? `python scripts/validation/e2e_local.py` runs the same loop and
+checks every step in Flagsmith directly.
+
+### 5. Stop or reset
+
+```bash
+python scripts/quickstart.py status      # containers and health
+python scripts/quickstart.py logs        # follow logs
+python scripts/quickstart.py down        # stop, keep data
+python scripts/quickstart.py nuke --yes  # stop and delete all local data and credentials
+```
+
+<details>
+<summary><b>Use your own Flagsmith (Cloud or self-hosted)</b></summary>
+
+```bash
+cp .env.example .env
+```
+
+Fill in the three required values (each one is explained in [.env.example](.env.example)):
+
+```dotenv
+FLAGMESH_SECRET_KEY=<python -c "import secrets; print(secrets.token_urlsafe(48))">
+POSTGRES_PASSWORD=<any strong password>
+FLAGMESH_FLAGSMITH_API_URL=https://api.flagsmith.com/api/v1   # or your instance's /api/v1
+FLAGMESH_FLAGSMITH_API_KEY=<Organisation API key from Flagsmith, Organisation Settings, API Keys>
+```
+
+Then start it and create the first admin:
+
+```bash
+docker compose up -d --build
+docker compose exec api python -m app.cli bootstrap --workspace acme --name "Acme" --email you@example.com
+docker compose exec api python -m app.cli set-password --email you@example.com
+```
+
+Sign in at http://localhost:3000, open **Features**, and pick flags from your Flagsmith projects.
+
+</details>
+
+<details>
+<summary><b>Troubleshooting</b></summary>
+
+| Problem | Fix |
+| --- | --- |
+| `Docker is not running` | Start Docker Desktop, wait until it says running, run `up` again |
+| A port is already in use | Stop whatever uses 3000, 8080, 8000 or 8025, or change the ports in `deployment/compose/docker-compose.yml` |
+| Sign-in loops back to the login page | Open `localhost`, not `127.0.0.1` |
+| Something looks stale after pulling new code | `docker compose up -d --build --force-recreate api worker migrate frontend` |
+| Start completely fresh | `python scripts/quickstart.py nuke --yes`, then `up` |
+
+</details>
 
 > v0.1. See [decisions/BUILDLOG.md](decisions/BUILDLOG.md) for exactly what is verified.
 
+## Contents
+
+- [Quick start](#quick-start) · [In 60 seconds](#in-60-seconds) · [How it uses Flagsmith](#how-it-uses-flagsmith) · [Try it](#try-it) · [Using it](#using-it)
+- [Connections](#connections) · [Slack approvals](#slack-approvals) · [Alerts and reports](#alerts-and-reports) · [Real outage data](#real-outage-data)
+- [Sign-in](#sign-in) · [Assistant](#assistant) · [Deploy](#deploy) · [Repository](#repository) · [Development](#development)
+
 ## In 60 seconds
 
-| Step  | What you do                                                                     | What you see                                                                                                                                                    |
-| ----- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Run   | `python scripts/quickstart.py up` (Docker, Python 3.10+)                      | FlagMesh on :3000 and a self-hosted Flagsmith on :8000, already wired together, with an example app (features, services, backups)                               |
-| Break | `python datasets/replay_incident.py openai --resource fireworks-ai --gap 300` | A real OpenAI outage arrives as live alerts; FlagMesh shows the two features it breaks                                                                          |
-| Fix   | Engineer proposes the backups, Incident commander approves (app or Slack)       | In Flagsmith, `ai_summary_provider` now serves `anthropic`, `doc_enrichment` is off, and the flag's Health tab says Unhealthy with a link to the incident |
-| Undo  | When OpenAI posts "resolved", approve recovery                                  | The flags go back to exactly what they were and Health clears                                                                                                   |
+| Step | What you do | What you see |
+| --- | --- | --- |
+| Run | `python scripts/quickstart.py up` (Docker, Python 3.10+) | FlagMesh on :3000 and a self-hosted Flagsmith on :8000, already wired together, with an example app (features, services, backups) |
+| Break | `python datasets/replay_incident.py openai --resource fireworks-ai --gap 300` | A real OpenAI outage arrives as live alerts; FlagMesh shows the two features it breaks |
+| Fix | Engineer proposes the backups, Incident commander approves (app or Slack) | In Flagsmith, `ai_summary_provider` now serves `anthropic`, `doc_enrichment` is off, and the flag's Health tab says Unhealthy with a link to the incident |
+| Undo | When OpenAI posts "resolved", approve recovery | The flags go back to exactly what they were and Health clears |
 
 Take Flagsmith away and nothing happens: every backup *is* a Flagsmith flag change, read,
 written and verified through its Management API. Incidents come from the live status watch (about
@@ -47,14 +188,14 @@ Flagsmith stays the source of truth for flags. FlagMesh talks to it only through
 API with an organisation key kept on the server, never through its database, and every write is
 in the activity log.
 
-| When                       | FlagMesh asks Flagsmith to                                                                            |
-| -------------------------- | ----------------------------------------------------------------------------------------------------- |
-| You set up a feature       | list projects, environments and flags, or create a new flag                                           |
-| You look at a feature      | show the flag's live state in every environment                                                       |
-| A backup is proposed       | read the current state, which becomes the "before" and the dry-run                                    |
-| The incident commander approves | check nothing drifted, write the state, read it back to verify                                        |
-| The backup is on           | mark the flag **Unhealthy** in Feature Health, with a link to the incident                      |
-| The service recovers       | put every flag back the same way and mark it **Healthy**                                        |
+| When | FlagMesh asks Flagsmith to |
+| --- | --- |
+| You set up a feature | list projects, environments and flags, or create a new flag |
+| You look at a feature | show the flag's live state in every environment |
+| A backup is proposed | read the current state, which becomes the "before" and the dry-run |
+| The incident commander approves | check nothing drifted, write the state, read it back to verify |
+| The backup is on | mark the flag **Unhealthy** in Feature Health, with a link to the incident |
+| The service recovers | put every flag back the same way and mark it **Healthy** |
 | An admin opens Connections | set up Flagsmith's own integrations (Grafana, Datadog, Slack and others) and Feature Health providers |
 
 So someone looking at the flag in Flagsmith sees that it changed, why, and where the incident is.
@@ -73,11 +214,11 @@ This starts FlagMesh with a self-hosted Flagsmith 2.287.0 (pinned) and sets both
 APIs: a Flagsmith project with three flags and Feature Health, a FlagMesh workspace with one demo
 person per role (admin, incident commander, engineer, leadership), and demo services, features and backups.
 
-|                   | URL                               |
-| ----------------- | --------------------------------- |
-| FlagMesh UI       | http://localhost:3000             |
+| | URL |
+| --- | --- |
+| FlagMesh UI | http://localhost:3000 |
 | FlagMesh API docs | http://localhost:8080/api/v1/docs |
-| Flagsmith         | http://localhost:8000             |
+| Flagsmith | http://localhost:8000 |
 
 Then break something and fix it:
 
@@ -106,16 +247,16 @@ who can open the sign-in page sees those passwords. Other commands: `status`, `l
 instead, set `FLAGMESH_FLAGSMITH_API_URL` and `FLAGMESH_FLAGSMITH_API_KEY` in `.env` and run
 `docker compose up --build`.
 
-| Variable                                  | Default                   | What it does                                                                        |
-| ----------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------- |
-| `FLAGMESH_FLAGSMITH_API_URL`            | Flagsmith Cloud           | Management API of the Flagsmith that holds your flags (quickstart: the bundled one) |
-| `FLAGMESH_FLAGSMITH_API_KEY`            | empty                     | Organisation API key; stays on the server, never in the browser                     |
-| `FLAGMESH_FLAGSMITH_UI_URL`             | from the API URL          | Where "Open in Flagsmith" links point                                               |
-| `FLAGMESH_FLAGSMITH_FEATURE_HEALTH_URL` | empty                     | Feature Health webhook, so incidents show on the flag in Flagsmith                  |
-| `FLAGMESH_SECRET_KEY`                   | none                      | Signs sessions; quickstart generates one                                            |
-| `FLAGMESH_PUBLIC_URL`                   | `http://localhost:3000` | Links in Slack, email and reports                                                   |
-| `FLAGMESH_STATUS_WATCH_ENABLED`         | `true`                  | Watch vendor status pages and open incidents                                        |
-| `FLAGMESH_DEMO_ACCOUNTS`                | `[]`                    | One-click demo sign-in; leave empty in production                                   |
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `FLAGMESH_FLAGSMITH_API_URL` | Flagsmith Cloud | Management API of the Flagsmith that holds your flags (quickstart: the bundled one) |
+| `FLAGMESH_FLAGSMITH_API_KEY` | empty | Organisation API key; stays on the server, never in the browser |
+| `FLAGMESH_FLAGSMITH_UI_URL` | from the API URL | Where "Open in Flagsmith" links point |
+| `FLAGMESH_FLAGSMITH_FEATURE_HEALTH_URL` | empty | Feature Health webhook, so incidents show on the flag in Flagsmith |
+| `FLAGMESH_SECRET_KEY` | none | Signs sessions; quickstart generates one |
+| `FLAGMESH_PUBLIC_URL` | `http://localhost:3000` | Links in Slack, email and reports |
+| `FLAGMESH_STATUS_WATCH_ENABLED` | `true` | Watch vendor status pages and open incidents |
+| `FLAGMESH_DEMO_ACCOUNTS` | `[]` | One-click demo sign-in; leave empty in production |
 
 Everything else (SSO, Slack, alerts) is optional and listed in [.env.example](.env.example).
 
@@ -126,18 +267,18 @@ Requests and the Activity log; engineers and incident commanders add Approvals, 
 map; only admins see Settings and Team & access. Non-admins see teammates' names and roles, not
 their emails. The backend enforces every permission regardless of what the sidebar shows.
 
-| Page                                         | What it is for                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Command center**                     | Every role starts with a **live strip**: a ticker of what the outage radar sees now (your vendors first) and status-page style bars for each service over the last 24 hours (grey where there is no evidence). Then a view per role: commanders get a ticking clock on the oldest open incident and "Needs you"; engineers get "Your work" (their proposals, requests for engineers, features with no backup). A status hero (incident, attention, all clear or not set up) with the one button that helps, features affected now, time to backup and vendors with issues. Two views: **Leadership** (business view: a **live pulse** with a heartbeat line per key service that beats at its recorded health (flat grey when there is no evidence), a sliding line of activity-log events per minute, outages worldwide and a ticking time since the last incident; then availability, estimated outage cost, time to safety and incidents, each against the previous period with a weekly trend; user impact week by week; how fast the team responds against vendors' own fix times; recovery readiness by criticality; severity mix; how incidents were detected; vendor risk; the costliest incidents) and **On-call** (what needs you, and a live feed: **Outages worldwide** from the outage radar, or **This workspace**).                                                                                                                                              |
-| **Reliability**                        | One screen of charts, little text. **Overview**: availability ring, time to backup, approval and resolve, incidents and what each incident saved; a race (your time to backup vs DORA's top band vs vendors' own fix times vs the slowest vendor) with how many times faster you are; DORA 2025 recovery and change-failure distributions with "You" on your band; published cost-of-downtime numbers, each linked to its source; your services over 24 hours; vendor fix times live or provider post-mortems; weekly impact. Cards that answer the same question flip instead of stacking. **Live outages** (the outage radar: about 70 public sources, below) and **Vendor status** (18 public status pages, refreshed every minute).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| **Incidents**, **Approvals**     | The response: blast radius, proposed backups with dry-run, approval by role, execution and recovery. Both are card grids with search, time and type filters and pages. An approval opens in a drawer with a **before/after preview**: drag the slider and the service, feature and flag map redraws from the request's recorded states.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| **Reports & alerts**                   | **Reports**: a card per template with its incident or period and a Generate button, then a searchable library with who can see each report (private, or a link with its view count). One click from a template (executive incident brief, post-incident review, reliability report, vendor risk review) to a FlagMesh-branded, frozen snapshot of measured data. Share a read-only link that expires (1 to 90 days, revocable, views counted), email it, send it to Slack, or save it as a PDF. Incidents have an **Executive brief** button. **My alerts**: a card per channel (email, Slack, Teams) with one-click setup, a rules table and a delivery log. Each person picks Slack (a direct message or a channel), email or Microsoft Teams and the events (incident opens, backup needs approval, applied, failed, resolved, my request answered) with a severity floor; **Email me** and **Slack me** are one click and send a test. Every share, send and delivery is recorded. **By role**: leadership generates the executive brief, reliability and vendor risk reports; engineers the post-incident and vendor risk reviews; commanders and admins all four. Sharing a link or sending a report outside FlagMesh (`report.share`) and alerting a shared Slack channel or Teams (`alert.channel`) are for leadership, commanders and admins; engineers get email and Slack DMs. You only get alerts you can act on: "a backup needs approval" only for approvers. |
-| **Requests**                           | Anyone asks the team from dropdowns, not a blank form: pick what (a question, a backup, a dependency, a problem, a review, access, a tool, a vendor or budget), pick the service, feature or incident it is about from a list, then a ready-made question ("Why don't we have a backup for this?", "What did this incident cost us?") or type your own. **Ask about this** is on every service, feature and incident. The role that owns the work picks it up and closes it. Access requests are seen only by the asker and admins and are never self-granted. All audited.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| **Features**                           | For every role (leadership reads, builders edit). A coverage bar, filters (at risk now, no backup, protected, criticality, search) and cards: protected, no backup or at risk now, with the services each needs. A card opens a drawer with dependencies, backups and the flag's **live state in every Flagsmith environment**. **New feature** creates the feature, its dependencies and a backup in one transaction. **Import** brings features in from Flagsmith flags (one click each), a Backstage `catalog-info.yaml` (also the Port, OpsLevel and Cortex shape: components, resources, `dependsOn`, tier, owner) or a spreadsheet. Cards show the logos of the services each feature needs and what an hour down costs; the page totals the hourly cost and how much of it has no backup. Anyone who can't edit asks for a backup from the drawer and engineers see "N requests waiting on you".                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| **Services**, **Dependency map** | **Connect your stack**: pick from about 60 vendors FlagMesh already watches (AI providers, clouds, data, dev tools, SaaS) and each becomes a service whose public status page opens incidents here, with no webhook to set up; or paste a CSV or JSON list from Backstage, a CMDB or a spreadsheet; or jump to the monitoring integrations (Datadog, Grafana, PagerDuty, Opsgenie, DataHub, Airflow). Health per service with a 24-hour bar on each card, filters (in trouble, features exposed, no evidence) and the features each one would break, marked where they have no backup; the map runs Features to Services to Vendors and data, lights the whole path on hover and colours lines into a failing service. Each service shows its monthly cost; the page totals spend, spend per year, spend on services no feature uses and the top five. Costs are typed in by engineers, leadership or admins (`cost.write`), never guessed. Engineers ask leadership for a second vendor, budget or capacity with a **Request vendor or budget** button.                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| **Settings**                           | Top tabs: General, Workspaces, Appearance; admins also see Connections, Sign-in, Slack approvals and AI assistant.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| **Team & access**                      | **People**: the team directory; admins add people (one-time password, SSO or break-glass token), change roles, reset passwords and remove people. **Roles**: what each role sees and can do. **Directory** (admins): sync people and groups from Microsoft Entra ID, Okta, Google Workspace or any SCIM 2.0 directory, and give each group a role.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| **Activity log**                       | Every change, hash-chained.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Page | What it is for |
+| --- | --- |
+| **Command center** | Every role starts with a **live strip**: a ticker of what the outage radar sees now (your vendors first) and status-page style bars for each service over the last 24 hours (grey where there is no evidence). Then a view per role: commanders get a ticking clock on the oldest open incident and "Needs you"; engineers get "Your work" (their proposals, requests for engineers, features with no backup). A status hero (incident, attention, all clear or not set up) with the one button that helps, features affected now, time to backup and vendors with issues. Two views: **Leadership** (business view: a **live pulse** with a heartbeat line per key service that beats at its recorded health (flat grey when there is no evidence), a sliding line of activity-log events per minute, outages worldwide and a ticking time since the last incident; then availability, estimated outage cost, time to safety and incidents, each against the previous period with a weekly trend; user impact week by week; how fast the team responds against vendors' own fix times; recovery readiness by criticality; severity mix; how incidents were detected; vendor risk; the costliest incidents) and **On-call** (what needs you, and a live feed: **Outages worldwide** from the outage radar, or **This workspace**). |
+| **Reliability** | One screen of charts, little text. **Overview**: availability ring, time to backup, approval and resolve, incidents and what each incident saved; a race (your time to backup vs DORA's top band vs vendors' own fix times vs the slowest vendor) with how many times faster you are; DORA 2025 recovery and change-failure distributions with "You" on your band; published cost-of-downtime numbers, each linked to its source; your services over 24 hours; vendor fix times live or provider post-mortems; weekly impact. Cards that answer the same question flip instead of stacking. **Live outages** (the outage radar: about 70 public sources, below) and **Vendor status** (18 public status pages, refreshed every minute). |
+| **Incidents**, **Approvals** | The response: blast radius, proposed backups with dry-run, approval by role, execution and recovery. Both are card grids with search, time and type filters and pages. An approval opens in a drawer with a **before/after preview**: drag the slider and the service, feature and flag map redraws from the request's recorded states. |
+| **Reports & alerts** | **Reports**: a card per template with its incident or period and a Generate button, then a searchable library with who can see each report (private, or a link with its view count). One click from a template (executive incident brief, post-incident review, reliability report, vendor risk review) to a FlagMesh-branded, frozen snapshot of measured data. Share a read-only link that expires (1 to 90 days, revocable, views counted), email it, send it to Slack, or save it as a PDF. Incidents have an **Executive brief** button. **My alerts**: a card per channel (email, Slack, Teams) with one-click setup, a rules table and a delivery log. Each person picks Slack (a direct message or a channel), email or Microsoft Teams and the events (incident opens, backup needs approval, applied, failed, resolved, my request answered) with a severity floor; **Email me** and **Slack me** are one click and send a test. Every share, send and delivery is recorded. **By role**: leadership generates the executive brief, reliability and vendor risk reports; engineers the post-incident and vendor risk reviews; commanders and admins all four. Sharing a link or sending a report outside FlagMesh (`report.share`) and alerting a shared Slack channel or Teams (`alert.channel`) are for leadership, commanders and admins; engineers get email and Slack DMs. You only get alerts you can act on: "a backup needs approval" only for approvers. |
+| **Requests** | Anyone asks the team from dropdowns, not a blank form: pick what (a question, a backup, a dependency, a problem, a review, access, a tool, a vendor or budget), pick the service, feature or incident it is about from a list, then a ready-made question ("Why don't we have a backup for this?", "What did this incident cost us?") or type your own. **Ask about this** is on every service, feature and incident. The role that owns the work picks it up and closes it. Access requests are seen only by the asker and admins and are never self-granted. All audited. |
+| **Features** | For every role (leadership reads, builders edit). A coverage bar, filters (at risk now, no backup, protected, criticality, search) and cards: protected, no backup or at risk now, with the services each needs. A card opens a drawer with dependencies, backups and the flag's **live state in every Flagsmith environment**. **New feature** creates the feature, its dependencies and a backup in one transaction. **Import** brings features in from Flagsmith flags (one click each), a Backstage `catalog-info.yaml` (also the Port, OpsLevel and Cortex shape: components, resources, `dependsOn`, tier, owner) or a spreadsheet. Cards show the logos of the services each feature needs and what an hour down costs; the page totals the hourly cost and how much of it has no backup. Anyone who can't edit asks for a backup from the drawer and engineers see "N requests waiting on you". |
+| **Services**, **Dependency map** | **Connect your stack**: pick from about 60 vendors FlagMesh already watches (AI providers, clouds, data, dev tools, SaaS) and each becomes a service whose public status page opens incidents here, with no webhook to set up; or paste a CSV or JSON list from Backstage, a CMDB or a spreadsheet; or jump to the monitoring integrations (Datadog, Grafana, PagerDuty, Opsgenie, DataHub, Airflow). Health per service with a 24-hour bar on each card, filters (in trouble, features exposed, no evidence) and the features each one would break, marked where they have no backup; the map runs Features to Services to Vendors and data, lights the whole path on hover and colours lines into a failing service. Each service shows its monthly cost; the page totals spend, spend per year, spend on services no feature uses and the top five. Costs are typed in by engineers, leadership or admins (`cost.write`), never guessed. Engineers ask leadership for a second vendor, budget or capacity with a **Request vendor or budget** button; leadership answers with **Decide budget** (add to or cut a service's monthly budget, with a reason, `budget.decide`), and the page lists every decision. |
+| **Settings** | Top tabs: General, Workspaces, Appearance; admins also see Connections, Sign-in, Slack approvals and AI assistant. |
+| **Team & access** | **People**: the team directory; admins add people (one-time password, SSO or break-glass token), change roles, reset passwords and remove people. **Roles**: what each role sees and can do. **Directory** (admins): sync people and groups from Microsoft Entra ID, Okta, Google Workspace or any SCIM 2.0 directory, and give each group a role. |
+| **Activity log** | Every change, hash-chained. |
 
 **Outage radar.** The server checks about 70 public sources on their own schedules and merges
 what they report into one feed: about 60 vendor status pages (Atlassian Statuspage API), Google
@@ -192,17 +333,17 @@ Register the service in FlagMesh first, then point the tool at FlagMesh. Each ca
 workspace's intake secret as `Authorization: Bearer <secret>` (or `?token=` for tools that cannot
 set headers).
 
-| Tool           | Endpoint                                    | How the alert names the service                                                               |
-| -------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Datadog        | `/api/v1/intake/datadog/{workspace}`      | tag `flagmesh_resource:<key>`                                                               |
-| PagerDuty      | `/api/v1/intake/pagerduty/{workspace}`    | PagerDuty service name, or `[<key>]` in the title                                           |
-| Opsgenie       | `/api/v1/intake/opsgenie/{workspace}`     | tag `flagmesh_resource:<key>`                                                               |
-| incident.io    | `/api/v1/intake/incident_io/{workspace}`  | custom field `flagmesh_resource`, or `[<key>]` in the name                                |
-| Grafana        | `/api/v1/intake/grafana/{workspace}`      | label `flagmesh_resource`                                                                   |
-| Alertmanager   | `/api/v1/intake/alertmanager/{workspace}` | label `flagmesh_resource`                                                                   |
-| Apache Airflow | `/api/v1/intake/airflow/{workspace}`      | `FlagMeshNotifier(resource=...)`, or DAG tag `flagmesh_resource:<key>`                    |
-| DataHub        | `/api/v1/intake/datahub/{workspace}`      | dataset name (`analytics.orders` becomes `analytics-orders`), or `flagmesh_resource`    |
-| Anything else  | `/api/v1/intake/webhook/{workspace}`      | HMAC-SHA256 signed JSON (`X-FlagMesh-Signature`, `X-FlagMesh-Timestamp`, 5-minute window) |
+| Tool | Endpoint | How the alert names the service |
+| --- | --- | --- |
+| Datadog | `/api/v1/intake/datadog/{workspace}` | tag `flagmesh_resource:<key>` |
+| PagerDuty | `/api/v1/intake/pagerduty/{workspace}` | PagerDuty service name, or `[<key>]` in the title |
+| Opsgenie | `/api/v1/intake/opsgenie/{workspace}` | tag `flagmesh_resource:<key>` |
+| incident.io | `/api/v1/intake/incident_io/{workspace}` | custom field `flagmesh_resource`, or `[<key>]` in the name |
+| Grafana | `/api/v1/intake/grafana/{workspace}` | label `flagmesh_resource` |
+| Alertmanager | `/api/v1/intake/alertmanager/{workspace}` | label `flagmesh_resource` |
+| Apache Airflow | `/api/v1/intake/airflow/{workspace}` | `FlagMeshNotifier(resource=...)`, or DAG tag `flagmesh_resource:<key>` |
+| DataHub | `/api/v1/intake/datahub/{workspace}` | dataset name (`analytics.orders` becomes `analytics-orders`), or `flagmesh_resource` |
+| Anything else | `/api/v1/intake/webhook/{workspace}` | HMAC-SHA256 signed JSON (`X-FlagMesh-Signature`, `X-FlagMesh-Timestamp`, 5-minute window) |
 
 Alerts that cannot be matched to a registered service are reported back as ignored, not guessed.
 Repeated alerts are de-duplicated on (source, fingerprint).
@@ -242,12 +383,12 @@ python scripts/demo_data_pipeline.py recover   # success + RESOLVED
 The incident commander should not have to open a laptop to approve a backup. When an engineer
 proposes one, FlagMesh posts it to your incident channel:
 
-| In the Slack message | What it says                                                                         |
-| -------------------- | ------------------------------------------------------------------------------------ |
-| Title                | "Fallback plan needs approval" (or "Recovery plan…")                                 |
-| Why, asked by        | the reason and the engineer who proposed it                                          |
-| Each flag            | `ai_summary_provider` in Production: `openai` → **`anthropic`**                       |
-| Buttons              | **Approve**, **Reject** (asks to confirm; nothing changes), **Open in FlagMesh** |
+| In the Slack message | What it says |
+| --- | --- |
+| Title | "Fallback plan needs approval" (or "Recovery plan…") |
+| Why, asked by | the reason and the engineer who proposed it |
+| Each flag | `ai_summary_provider` in Production: `openai` → **`anthropic`** |
+| Buttons | **Approve**, **Reject** (asks to confirm; nothing changes), **Open in FlagMesh** |
 
 After a decision the message updates in place with who decided, and the buttons go away. Slack is
 another place to click, never a way around the rules: the Slack user is matched to a FlagMesh
@@ -262,6 +403,11 @@ and signing secret; they are stored encrypted and never shown again. Slack must 
 tunnel (for example `cloudflared tunnel --url http://localhost:3000`) and set
 `FLAGMESH_PUBLIC_URL` to it. The same app also delivers personal alerts as direct messages (see
 below), and each role only gets the events it may act on.
+
+**Join Slack with the same email.** Slack users are matched to FlagMesh members by email, so until
+your sign-in email is in the team's Slack, every page shows a prompt with the invite link
+(`FLAGMESH_SLACK_INVITE_URL`) and an **I've joined** check. It goes away once Slack knows the
+email; if Slack cannot answer, it stays (never assumed joined).
 
 ## Alerts and reports
 
@@ -302,6 +448,14 @@ All sign-in options end in a 12-hour server-side session kept in an httpOnly coo
   `docker compose exec api python -m app.cli set-password --email you@example.com`.
 - **API token**: for automation and break-glass accounts, which keep working when the identity
   provider is down.
+- **Create an account**: with `FLAGMESH_SELF_SIGNUP=true`, the sign-in page offers **Create an
+  account**. Either create a new company (you become its admin and connect your own Flagsmith
+  account; the server's Flagsmith is never shared with it) or join a company created that way as
+  Engineer, Incident commander or Leadership (never Admin). Capped at 30 sign-ups an hour, logged
+  as `member.self_registered`. Off by default.
+- **Read-only demo**: workspaces listed in `FLAGMESH_READ_ONLY_WORKSPACES` (for example `demo`)
+  can be opened by anyone with a demo account and changed by nobody. The API refuses every write
+  with `403 read_only`, the UI hides actions and shows a banner, and sign-up never offers them.
 
 **Company directory sync.** Team & access, **Directory** keeps the team in step with the
 directory you already run, so joiners, movers and leavers need no FlagMesh admin:
@@ -364,60 +518,42 @@ or any OpenAI-compatible API (OpenAI, Azure OpenAI, a local Ollama). The key is 
 `FLAGMESH_SECRET_KEY` on the server and never sent back to a browser. Only the question and the
 page description go to the provider, not workspace data.
 
-## Deploy: Railway and Vercel
+## Deploy
 
-The backend (Postgres, API, worker) runs on Railway; the UI runs on Vercel from `app/frontend`.
-The browser only ever talks to Vercel: the Next.js server calls the API server-to-server, so
-session cookies stay first-party and no CORS setup is needed.
+FlagMesh ships as Docker images (`deployment/docker`): the API, the worker (same image as the
+API, runs `python worker.py`), the Next.js UI and Postgres. Run them with the Compose file on a
+VM, or on any container platform:
 
-1. **Railway project.** New Project, Deploy PostgreSQL. Then add two services from this GitHub
-   repository, `flagmesh-api` and `flagmesh-worker`. In each service's Settings, set
-   **Config-as-code** to `deployment/railway/api.json` or `deployment/railway/worker.json`.
-   The API runs `alembic upgrade head` before each deploy and is health-checked on
-   `/api/v1/readyz`; the worker runs `python worker.py` from the same image.
-2. **Variables on `flagmesh-api`:**
-   - `FLAGMESH_DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (the `postgresql://` URL is
-     rewritten to the psycopg driver)
-   - `FLAGMESH_ENVIRONMENT` = `production`
-   - `FLAGMESH_SECRET_KEY` = output of `python -c "import secrets; print(secrets.token_urlsafe(48))"`
-   - `FLAGMESH_FLAGSMITH_API_KEY` = your Flagsmith Organisation API key
-   - `FLAGMESH_PUBLIC_URL`: set in step 4
+1. **Postgres** (managed or a container). Set `FLAGMESH_DATABASE_URL` on the API and worker.
+2. **API**: `deployment/docker/backend.Dockerfile`. It listens on `$PORT` (8000 by default) and
+   is health-checked on `/api/v1/readyz`. Run `alembic upgrade head` before each release.
+3. **Worker**: the same image with `python worker.py`; it needs no public address.
+4. **UI**: `deployment/docker/frontend.Dockerfile`, with `FLAGMESH_API_URL` pointing at the API.
+   The browser only talks to the UI; the Next.js server calls the API server-to-server, so
+   session cookies stay first-party and no CORS setup is needed.
 
-   Then Settings, Networking, **Generate Domain** (the API listens on Railway's `PORT`).
-3. **Variables on `flagmesh-worker`**, referencing the API so they stay in step:
-   `FLAGMESH_DATABASE_URL` = `${{Postgres.DATABASE_URL}}`, and
-   `${{flagmesh-api.FLAGMESH_SECRET_KEY}}`, `${{flagmesh-api.FLAGMESH_FLAGSMITH_API_KEY}}`,
-   `${{flagmesh-api.FLAGMESH_PUBLIC_URL}}` for the variables of the same name. The worker needs
-   no domain.
-4. **Vercel.** Add New, Project, this repository, **Root Directory** `app/frontend`
-   (framework Next.js is detected; `vercel.json` pins the commands). Environment variable
-   `FLAGMESH_API_URL` = the API's Railway domain, e.g. `https://flagmesh-api.up.railway.app`.
-   Deploy, then set `FLAGMESH_PUBLIC_URL` on `flagmesh-api` to the Vercel URL and redeploy
-   both Railway services. Register `{FLAGMESH_PUBLIC_URL}/auth/sso/callback` with your identity
-   provider if you use SSO.
-5. Create the first workspace and admin from the API service (`railway ssh`, or
-   `railway run` locally):
-   `python -m app.cli bootstrap --workspace acme --name "Acme" --email ops@example.com`
-   (prints a token once), then `python -m app.cli set-password --email ops@example.com`.
-
-Optional settings from `.env.example` (SMTP, OIDC, Cloudflare Radar, Slack) go on
-`flagmesh-api`, and on `flagmesh-worker` too for those the worker uses (SMTP, Slack). Without
-SMTP, email is off and the UI says so. Leave `FLAGMESH_DEMO_ACCOUNTS` empty in production.
+Set on the API and worker: `FLAGMESH_ENVIRONMENT=production`, `FLAGMESH_SECRET_KEY`
+(`python -c "import secrets; print(secrets.token_urlsafe(48))"`), `FLAGMESH_FLAGSMITH_API_KEY`
+and `FLAGMESH_PUBLIC_URL` (the UI's address). Register `{FLAGMESH_PUBLIC_URL}/auth/sso/callback`
+with your identity provider if you use SSO. Create the first workspace and admin with
+`python -m app.cli bootstrap --workspace acme --name "Acme" --email ops@example.com`, then
+`python -m app.cli set-password --email ops@example.com`. Optional settings (SMTP, OIDC, Slack)
+are in `.env.example`. Leave `FLAGMESH_DEMO_ACCOUNTS` empty in production.
 
 ## Repository
 
-| Path             | Contents                                                                                                                                                   |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/backend`  | FastAPI API, domain services, Alembic migrations, tests                                                                                                    |
-| `app/workers`  | Job worker that executes approved Flagsmith changes                                                                                                        |
-| `app/frontend` | Next.js product UI                                                                                                                                         |
-| `website`      | Astro site, hosted separately and not part of the app stack (`cd website && npm run dev`, or `docker build -f deployment/docker/website.Dockerfile .`) |
-| `deployment`   | Dockerfiles and Compose                                                                                                                                    |
-| `decisions`    | Product charter, architecture, build log                                                                                                                   |
-| `docs`         | Research findings and the design system                                                                                                                    |
-| `scripts`      | Quickstart, validation and development helpers                                                                                                             |
-| `datasets`     | Real vendor outage histories, fetcher and replay tool                                                                                                      |
-| `contrib`      | Airflow notifier and DataHub action for FlagMesh and Flagsmith Feature Health                                                                              |
+| Path | Contents |
+| --- | --- |
+| `app/backend` | FastAPI API, domain services, Alembic migrations, tests |
+| `app/workers` | Job worker that executes approved Flagsmith changes |
+| `app/frontend` | Next.js product UI |
+| `website` | Astro site, hosted separately and not part of the app stack (`cd website && npm run dev`, or `docker build -f deployment/docker/website.Dockerfile .`) |
+| `deployment` | Dockerfiles and Compose |
+| `decisions` | Product charter, architecture, build log |
+| `docs` | Research findings and the design system |
+| `scripts` | Quickstart, validation and development helpers |
+| `datasets` | Real vendor outage histories, fetcher and replay tool |
+| `contrib` | Airflow notifier and DataHub action for FlagMesh and Flagsmith Feature Health |
 
 ## Development
 
@@ -432,3 +568,13 @@ python scripts/validation/check_file_lengths.py
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). FlagMesh is an independent project and is not affiliated
 with Flagsmith.
+
+## Star history
+
+<a href="https://star-history.com/#gracelabsindia-official/flagmesh&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=gracelabsindia-official/flagmesh&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=gracelabsindia-official/flagmesh&type=Date" />
+    <img alt="Star history chart for FlagMesh" src="https://api.star-history.com/svg?repos=gracelabsindia-official/flagmesh&type=Date" />
+  </picture>
+</a>

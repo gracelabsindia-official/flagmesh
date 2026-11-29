@@ -1,14 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { sameHost } from "@/lib/requestUrl";
 import { apiErrorMessage, callApi, secureCookies, SSO_STATE_COOKIE } from "@/lib/session";
 
 /** Starts OIDC sign-in: the API creates state, nonce and PKCE; we bind the state to this browser. */
 export async function GET(req: NextRequest, ctx: { params: Promise<{ provider: string }> }) {
   const { provider } = await ctx.params;
-  if (!/^[a-z]{2,20}$/.test(provider)) return NextResponse.redirect(new URL("/login", req.url));
+  if (!/^[a-z]{2,20}$/.test(provider)) return NextResponse.redirect(sameHost(req, "/login"));
   const { status, body } = await callApi(`/auth/oidc/${provider}/authorize`, { method: "POST" });
   if (status !== 200) {
-    const url = new URL("/login", req.url);
+    const url = sameHost(req, "/login");
     url.searchParams.set("error", apiErrorMessage(status, body, "Single sign-on is unavailable"));
     return NextResponse.redirect(url);
   }

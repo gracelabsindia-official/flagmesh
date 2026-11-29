@@ -31,6 +31,20 @@ class SlackOut(BaseModel):
     manifest: dict
 
 
+class SlackMeOut(BaseModel):
+    connected: bool
+    joined: bool | None  # None: Slack could not be asked
+    invite_url: str | None
+
+
+@router.get("/workspaces/{workspace}/slack/me", response_model=SlackMeOut)
+def slack_me(p: Principal = Depends(require(Permission.READ)),
+             session: Session = Depends(get_session), s: Settings = Depends(get_settings),
+             factory: SlackFactory = Depends(get_slack_factory)):
+    """Is the signed-in person in the workspace's Slack (same email)? Drives the join prompt."""
+    return svc.member_status(session, s, p.workspace.id, p.user.email, factory)
+
+
 @router.get("/workspaces/{workspace}/slack", response_model=SlackOut)
 def get_slack(p: Principal = ADMIN, session: Session = Depends(get_session),
               s: Settings = Depends(get_settings)):

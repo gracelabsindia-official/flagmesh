@@ -57,6 +57,15 @@ def send(api: str, ws: str, secret: str, body: dict) -> dict:
         sys.exit(f"FlagMesh rejected the signal: HTTP {exc.code} {exc.read().decode()[:300]}")
 
 
+def vendor_names() -> dict[str, str]:
+    """Display names ("OpenAI", not "openai") for incident titles."""
+    try:
+        from fetch_vendor_incidents import NAMES  # same folder
+    except ImportError:
+        return {}
+    return dict(NAMES)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("vendor")
@@ -68,6 +77,8 @@ def main() -> None:
     p.add_argument("--secret", default=os.environ.get("FLAGMESH_INTAKE_SECRET"))
     p.add_argument("--gap", type=float, default=3.0, help="seconds between updates")
     p.add_argument("--dry-run", action="store_true", help="print the signals, send nothing")
+    p.add_argument("--step", type=int, action="append",
+                   help="send only this update (1-based); repeat for several, e.g. --step 1")
     a = p.parse_args()
 
     rows = load(a.vendor)
@@ -90,7 +101,11 @@ def main() -> None:
 
     print(f"Replaying {a.vendor}: {inc['name']} ({inc['impact']}, "
           f"{inc['duration_minutes']} min real time) as resource '{resource}'\n{inc['url']}")
+    names = vendor_names()
+    steps = [i for i in range(len(inc["updates"])) if not a.step or i + 1 in a.step]
     for i, u in enumerate(inc["updates"]):
+        if i not in steps:
+            continue
         resolved = u["status"] in ("resolved", "postmortem")
         body = {
             "fingerprint": f"statuspage:{a.vendor}:{inc['id']}",
@@ -99,7 +114,7 @@ def main() -> None:
             "severity": SEVERITY.get(inc["impact"], "medium"),
             "health": "healthy" if resolved else HEALTH.get(inc["impact"], "degraded"),
             # First line becomes the incident title in FlagMesh; details follow.
-            "summary": f"{a.vendor}: {inc['name']}\n{u['status']} at {u['at'][:16]}Z on the "
+            "summary": f"{names.get(a.vendor, a.vendor)}: {inc['name']}\n{u['status']} at {u['at'][:16]}Z on the "
                        f"vendor status page: {u['body']}"[:2000],
         }
         if inc["url"].startswith("http"):
@@ -108,7 +123,7 @@ def main() -> None:
         if not a.dry_run:
             result = send(a.api, a.workspace, secret, body)
             print(f"      incidents: {', '.join(result.get('incidents', [])) or '-'}")
-            if i < len(inc["updates"]) - 1:
+            if i != steps[-1]:
                 time.sleep(a.gap)
 
 

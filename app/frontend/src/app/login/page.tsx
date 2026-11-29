@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
+import Link from "next/link";
 import { AlertCircle } from "lucide-react";
 
 import { Logo } from "@/components/layout/Logo";
 import { DemoCredentials, type DemoAccount } from "@/features/auth/DemoCredentials";
 import { LoginIllustration } from "@/features/auth/LoginIllustration";
 import { PasswordForm, TokenSection } from "@/features/auth/SignInForm";
+import { type Company, SignUpForm } from "@/features/auth/SignUpForm";
 import { SsoButtons, type ProviderInfo } from "@/features/auth/SsoButtons";
 import { callApi } from "@/lib/session";
 
@@ -13,10 +15,13 @@ export const metadata: Metadata = { title: "Sign in" };
 
 const rise = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; mode?: string }> }) {
+  const { error, mode } = await searchParams;
   const { status, body } = await callApi("/auth/providers");
-  const info = status === 200 ? (body as { password: boolean; providers: ProviderInfo[]; demo?: DemoAccount[] }) : null;
+  const info = status === 200 ? (body as { password: boolean; providers: ProviderInfo[]; demo?: DemoAccount[]; signup_roles?: string[] }) : null;
+  const roles = info?.signup_roles ?? [];
+  const signup = mode === "signup" && roles.length > 0;
+  const companies = signup ? await callApi("/auth/companies").then((r) => (r.status === 200 ? (r.body as Company[]) : [])) : [];
 
   return (
     <main id="main" className="fm-login-bg flex min-h-screen items-center justify-center p-3 sm:p-4">
@@ -28,9 +33,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <section>
             <div className="mb-4 lg:hidden"><Logo wordmark size={26} /></div>
           <div className="fm-login-card fm-rise w-full rounded-[20px] border-[1.5px] border-ink bg-surface p-6 shadow-[0_6px_0_var(--ink)] sm:p-7" style={rise(60)}>
-            <h1 className="font-serif text-[2.1rem] font-normal leading-[1.05] tracking-[-0.02em] text-ink">Welcome back</h1>
-            <p className="mt-1.5 text-sm text-muted">Sign in to keep your app running when a service it relies on breaks.</p>
-            {info && <DemoCredentials accounts={info.demo ?? []} providers={info.providers} />}
+            <h1 className="font-serif text-[2.1rem] font-normal leading-[1.05] tracking-[-0.02em] text-ink">{signup ? "Create your account" : "Welcome back"}</h1>
+            <p className="mt-1.5 text-sm text-muted">{signup ? "Pick your role and try every step yourself: map, break, back up, approve, recover." : "Sign in to keep your app running when a service it relies on breaks."}</p>
+            {info && !signup && <DemoCredentials accounts={info.demo ?? []} providers={info.providers} />}
 
             {error && (
               <p role="alert" className="fm-shake mt-6 flex items-start gap-2 rounded-xl border border-unavailable/25 bg-unavailable-soft px-3 py-2.5 text-sm text-unavailable">
@@ -38,7 +43,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               </p>
             )}
 
-            {info === null ? (
+            {signup ? (
+              <div className="mt-5 space-y-4">
+                <SignUpForm roles={roles} companies={companies} />
+                <p className="text-center text-sm text-muted">Have an account? <Link href="/login" className="font-medium text-accent hover:underline">Sign in</Link></p>
+              </div>
+            ) : info === null ? (
               <div role="alert" className="mt-8 rounded-xl border border-degraded/30 bg-degraded-soft p-4 text-sm">
                 <p className="font-medium">FlagMesh is starting up</p>
                 <p className="mt-1 text-muted">Sign-in options will appear in a moment. Refresh the page shortly.</p>
@@ -54,10 +64,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
                     <PasswordForm />
                   </>
                 )}
+                {roles.length > 0 && (
+                  <p className="text-center text-sm text-muted">New here? <Link href="/login?mode=signup" className="font-medium text-accent hover:underline">Create an account</Link> and pick your role.</p>
+                )}
               </div>
             )}
 
-            <div className="mt-4"><TokenSection /></div>
+            {!signup && <div className="mt-4"><TokenSection /></div>}
           </div>
           </section>
 

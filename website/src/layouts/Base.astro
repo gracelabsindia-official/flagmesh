@@ -23,6 +23,7 @@ const fullTitle = title === "FlagMesh" ? "FlagMesh: keep your app working when a
       try {
         const t = localStorage.getItem("fm-theme");
         if (t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.dataset.theme = "dark";
+        if (localStorage.getItem("fm-accent") === "orange") document.documentElement.dataset.accent = "orange";
       } catch {}
     </script>
   </head>

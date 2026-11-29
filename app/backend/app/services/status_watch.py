@@ -43,7 +43,21 @@ def match_resource(vendor_id: str, resources: Iterable[Resource]) -> Resource | 
     return next((r for r in resources if vid in _norm(r.key) or vid in _norm(r.name)), None)
 
 
-def _signal(item: dict[str, Any], resolved: bool) -> WebhookSignalIn:
+def scope(item: dict[str, Any], resource: Resource) -> str | None:
+    """When the vendor names the parts affected and none is the API this service uses, the
+    incident is partial for us: e.g. claude.ai is degraded but the Claude API is not."""
+    parts = [str(c) for c in item.get("components") or []]
+    # A service is "the API" when it is named so, or registered as an AI provider or vendor API
+    # (catalog vendors are keyed by vendor id, e.g. "anthropic").
+    kind = str(getattr(resource, "kind", "") or "")
+    uses_api = (kind.endswith(("ai_provider", "vendor_api"))
+                or "api" in _norm(resource.key) or "api" in _norm(resource.name))
+    if not parts or not uses_api or any("api" in _norm(c) for c in parts):
+        return None
+    return ", ".join(parts)
+
+
+def _signal(item: dict[str, Any], resolved: bool, partial: str | None = None) -> WebhookSignalIn:
     impact = item.get("impact") or "minor"
     title = f"{item.get('vendor') or item['source_name']}: {item.get('title') or 'Incident'}"
     detail = (item.get("detail") or "").strip()
@@ -52,9 +66,12 @@ def _signal(item: dict[str, Any], resolved: bool) -> WebhookSignalIn:
         fingerprint=item["id"][:200], resource_key="placeholder",
         status=SignalStatus.RESOLVED if resolved else SignalStatus.FIRING,
         severity=SEVERITY.get(impact, Severity.MEDIUM),
-        health=Health.HEALTHY if resolved else HEALTH.get(impact, Health.DEGRADED),
-        summary=f"{title}\nPosted on the vendor's public status page "
-                f"({item.get('status') or 'investigating'}). {detail}"[:2000],
+        health=Health.HEALTHY if resolved else (
+            Health.DEGRADED if partial else HEALTH.get(impact, Health.DEGRADED)),
+        summary=(f"{title}\nPosted on the vendor's public status page "
+                 f"({item.get('status') or 'investigating'})."
+                 + (f" Partial for this service: the vendor lists only {partial}, not its API."
+                    if partial else "") + f" {detail}")[:2000],
         evidence_url=url,
     )
 
@@ -81,10 +98,13 @@ def run(session: Session, items: list[dict[str, Any]], min_impact: str = "minor"
                 continue  # history, or below the threshold: never opens anything
             if existing is not None and existing.status == SignalStatus.RESOLVED and not ongoing:
                 continue  # already closed
-            if existing is not None and existing.status == SignalStatus.FIRING and ongoing:
-                continue  # nothing new; avoid re-touching every poll
-            signal = _signal(item, resolved=not ongoing).model_copy(
+            signal = _signal(item, resolved=not ongoing, partial=scope(item, resource)).model_copy(
                 update={"resource_key": resource.key})
+            if (existing is not None and existing.status == SignalStatus.FIRING and ongoing
+                    and resource.health == signal.health):
+                continue  # nothing new; avoid re-touching every poll
+            # Still firing but the vendor's scope changed what it means for us (e.g. it now
+            # names only claude.ai): re-send so the service health follows the evidence.
             _, incident = svc.ingest_signal(session, ws.id, SOURCE, signal, {"radar_item": item})
             done.append({"workspace": ws.slug, "resource": resource.key, "item": item["id"],
                          "status": signal.status.value,

@@ -1,17 +1,19 @@
 """Interactive sign-in: email + password and OIDC single sign-on. Both end in a session token
 (an ApiToken with kind="session" and an expiry), returned to the UI server only."""
 
+import re
 import secrets
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.clock import as_utc, utcnow
 from app.core.config import Settings
-from app.core.errors import AppError, Unauthorized
+from app.core.errors import AppError, Conflict, Forbidden, NotFound, Unauthorized
 from app.database.models import (
     ApiToken,
+    AuditEvent,
     Membership,
     OidcLoginState,
     User,
@@ -20,7 +22,7 @@ from app.database.models import (
 )
 from app.domain.enums import Role
 from app.integrations import oidc
-from app.security.passwords import verify_password
+from app.security.passwords import hash_password, verify_password
 from app.security.tokens import display_prefix, generate_token, hash_token
 from app.services import audit, sso_config
 from app.services.audit import Actor
@@ -74,6 +76,77 @@ def password_login(session: Session, s: Settings, email: str, password: str) -> 
                 user.locked_until = utcnow() + timedelta(minutes=s.lockout_minutes)
             session.commit()
         raise Unauthorized(GENERIC_LOGIN_ERROR)
+    return _issue_session(session, s, user, "password")
+
+
+SIGNUP_ROLES = (Role.ENGINEER, Role.COMMANDER, Role.LEADERSHIP)
+SIGNUPS_PER_HOUR = 30
+
+
+def signup_companies(session: Session, s: Settings) -> list[dict]:
+    """Companies a new account may join: made through sign-up, never a read-only workspace."""
+    if not s.self_signup:
+        return []
+    rows = session.scalars(select(Workspace).where(Workspace.open_signup.is_(True))
+                           .order_by(Workspace.name))
+    return [{"slug": w.slug, "name": w.name} for w in rows if not s.is_read_only(w.slug)]
+
+
+def _company_slug(session: Session, name: str) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "company"
+    if len(base) < 2:
+        base = f"{base}-co"
+    slug, n = base, 2
+    while session.scalar(select(Workspace.id).where(Workspace.slug == slug)):
+        slug, n = f"{base}-{n}", n + 1
+    return slug
+
+
+def register(session: Session, s: Settings, email: str, display_name: str, password: str,
+             role: str, company: str = "join", company_name: str = "",
+             workspace: str = "") -> dict:
+    """Self sign-up: create a new company (you own it, as admin) or join one made that way as
+    engineer, incident commander or leadership. Read-only workspaces (the demo) are never
+    offered."""
+    if not s.self_signup:
+        raise NotFound("Sign-up is not open on this server")
+    if not s.password_login_enabled:
+        raise AppError("Password sign-in is disabled on this server; use single sign-on")
+    since = utcnow() - timedelta(hours=1)
+    recent = session.scalar(select(func.count(AuditEvent.seq)).where(
+        AuditEvent.action == "member.self_registered", AuditEvent.at >= since)) or 0
+    if recent >= SIGNUPS_PER_HOUR:
+        raise AccountLocked("Too many new accounts right now. Try again in an hour.")
+    email = email.strip().lower()
+    if session.scalar(select(User).where(User.email == email)):
+        raise Conflict("An account with this email already exists. Sign in instead.")
+    if company == "new":
+        name = company_name.strip()
+        if len(name) < 2:
+            raise AppError("Give your company a name")
+        ws = Workspace(slug=_company_slug(session, name), name=name[:120],
+                       intake_secret=secrets.token_urlsafe(32), open_signup=True)
+        session.add(ws)
+        picked = Role.ADMIN
+    else:
+        ws = session.scalar(select(Workspace).where(Workspace.slug == workspace))
+        if ws is None or not ws.open_signup or s.is_read_only(ws.slug):
+            raise NotFound("That company isn't open to sign-up. Ask its admin to add you.")
+        picked = Role(role)
+        if picked not in SIGNUP_ROLES:
+            raise Forbidden("Pick engineer, incident commander or leadership")
+    user = User(email=email, display_name=display_name.strip()[:80] or email.split("@")[0],
+                password_hash=hash_password(password))
+    session.add(user)
+    session.flush()
+    session.add(Membership(user_id=user.id, workspace_id=ws.id, role=picked))
+    if company == "new":
+        audit.record(session, workspace_id=ws.id, actor=Actor("user", user.id),
+                     action="workspace.created", target_type="workspace", target_id=ws.id,
+                     details={"owner": user.id, "via": "sign-up"})
+    audit.record(session, workspace_id=ws.id, actor=Actor("user", user.id),
+                 action="member.self_registered", target_type="user", target_id=user.id,
+                 details={"role": picked.value, "company": company})
     return _issue_session(session, s, user, "password")
 
 

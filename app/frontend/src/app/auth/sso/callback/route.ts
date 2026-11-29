@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { sameHost } from "@/lib/requestUrl";
 import {
   apiErrorMessage, callApi, SSO_STATE_COOKIE, startSession, type SessionPayload,
 } from "@/lib/session";
 
 function back(req: NextRequest, error: string) {
-  const url = new URL("/login", req.url);
+  const url = sameHost(req, "/login");
   url.searchParams.set("error", error);
   const res = NextResponse.redirect(url);
   res.cookies.delete({ name: SSO_STATE_COOKIE, path: "/auth/sso" });
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
   if (status !== 200) return back(req, apiErrorMessage(status, body, "Single sign-on failed"));
   const s = body as SessionPayload;
   if (s.workspaces.length === 0) return back(req, "Your account is not a member of any workspace yet.");
-  const res = NextResponse.redirect(new URL(await startSession(s), req.url));
+  const res = NextResponse.redirect(sameHost(req, await startSession(s)));
   res.cookies.delete({ name: SSO_STATE_COOKIE, path: "/auth/sso" });
   return res;
 }

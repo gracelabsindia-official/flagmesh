@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     @field_validator("database_url")
     @classmethod
     def _psycopg_driver(cls, url: str) -> str:
-        """Hosts such as Railway hand out postgresql:// URLs; SQLAlchemy needs psycopg named."""
+        """Managed Postgres often hands out postgresql:// URLs; SQLAlchemy needs psycopg named."""
         for prefix in ("postgres://", "postgresql://"):
             if url.startswith(prefix):
                 return "postgresql+psycopg://" + url[len(prefix):]
@@ -100,6 +100,14 @@ class Settings(BaseSettings):
     # Demo instances only: accounts printed on the login page so testers can sign in.
     # JSON list of DemoAccount objects (see above). Empty (the default) hides the link.
     demo_accounts: list[DemoAccount] = []
+    # Anyone may create an account: either a new company (a new workspace they own) or a seat
+    # in a company created that way, as engineer, incident commander or leadership, never admin.
+    self_signup: bool = False
+    # Comma-separated workspace slugs nobody can change (the public demo). Reads work; every
+    # write through the API is refused, and sign-up never offers them.
+    read_only_workspaces: str = ""
+    # Shared Slack invite link shown to members who are not in the workspace's Slack yet.
+    slack_invite_url: str | None = None
 
     # Microsoft Entra ID (single tenant). Redirect URI: {public_url}/auth/sso/callback
     oidc_microsoft_tenant_id: str | None = None
@@ -119,6 +127,9 @@ class Settings(BaseSettings):
     sso_allowed_domains: list[str] = []
     sso_default_workspace: str | None = None
     sso_default_role: str = "leadership"
+
+    def is_read_only(self, slug: str) -> bool:
+        return slug in {x.strip() for x in self.read_only_workspaces.split(",") if x.strip()}
 
 
 @lru_cache
