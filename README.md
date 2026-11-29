@@ -51,55 +51,112 @@ under pressure go to the wrong environment, skip review and leave no record.
 
 ## Quick start
 
-> **You need:** [Docker](https://docs.docker.com/get-docker/) with Compose v2, Python 3.10+ and Git.
-> No Flagsmith account needed: a self-hosted Flagsmith comes with it.
+Everything runs on your machine with Docker: FlagMesh, Postgres, a mail inbox and a
+self-hosted Flagsmith. No cloud accounts and no API keys needed.
 
-**1. Clone**
+### 1. Requirements
+
+| Tool | Version | Check |
+| --- | --- | --- |
+| Docker Desktop / Docker Engine | with Compose v2, running | `docker compose version` |
+| Python | 3.10 or newer | `python --version` (`python3` on macOS/Linux) |
+| Git | any | `git --version` |
+
+Free ports: **3000** (FlagMesh UI), **8080** (FlagMesh API), **8000** (Flagsmith), **8025** (mail inbox).
+About 4 GB of free RAM for Docker.
+
+### 2. Clone and start
 
 ```bash
 git clone https://github.com/gracelabsindia-official/flagmesh.git
 cd flagmesh
+python scripts/quickstart.py up          # or: make up
 ```
 
-**2. Start everything** (first run builds the images, a few minutes)
+The first run builds the images and takes a few minutes. The script then:
 
-```bash
-python scripts/quickstart.py up        # or: make up
-```
+1. writes `.env` with freshly generated secrets (never committed);
+2. starts Postgres, the API, the worker, the UI, a mail inbox and Flagsmith 2.287.0;
+3. sets up Flagsmith through its API: a project, three flags and Feature Health;
+4. creates a FlagMesh workspace with demo services, features, backups and one account per role;
+5. prints the sign-in details and saves them to `.flagmesh/credentials.txt`.
 
-This writes `.env` with fresh secrets, starts FlagMesh and Flagsmith, and wires them together with an
-example app: services, features and their backups.
+Running `up` again is safe: it keeps your data, secrets and accounts.
 
-**3. Open it**
+### 3. Open it
 
-| What | Where |
-| --- | --- |
-| FlagMesh | http://localhost:3000 (choose **Use a demo account**) |
-| Flagsmith | http://localhost:8000 (login in `.flagmesh/credentials.txt`) |
-| API docs | http://localhost:8080/api/v1/docs |
+| What | URL | Sign in |
+| --- | --- | --- |
+| FlagMesh | http://localhost:3000 | **Use a demo account**, then pick a role |
+| Flagsmith | http://localhost:8000 | email and password in `.flagmesh/credentials.txt` |
+| API docs | http://localhost:8080/api/v1/docs | |
+| Mail inbox | http://localhost:8025 | email alerts and reports land here |
 
-**4. Break something real**
+Use `localhost`, not `127.0.0.1`, so the sign-in cookie works.
+
+### 4. Run a real outage end to end
 
 ```bash
 python datasets/replay_incident.py openai --resource fireworks-ai --gap 300
 ```
 
-A real past OpenAI outage arrives as live alerts. Sign in as the **Engineer** and propose the
-backups, then as the **Incident commander** approve them, and watch the flags change in Flagsmith.
-The full walk-through is in [Try it](#try-it).
+1. A real past OpenAI outage arrives as live alerts, one status update every 5 minutes.
+2. Sign in as the **Engineer**, open the incident, **Mark suspected**, and propose both backups.
+3. Sign in as the **Incident commander** and approve in **Approvals**.
+4. In Flagsmith (Demo app, Production): `ai_summary_provider` now serves `anthropic`,
+   `doc_enrichment` is off, and the flag's **Health** tab links back to the incident.
+5. When OpenAI posts "resolved", propose and approve recovery: the flags go back exactly.
 
-<details>
-<summary><b>Stop, reset, or use your own Flagsmith</b></summary>
+Want proof without a browser? `python scripts/validation/e2e_local.py` runs the same loop and
+checks every step in Flagsmith directly.
+
+### 5. Stop or reset
 
 ```bash
-python scripts/quickstart.py status    # what is running
-python scripts/quickstart.py down      # stop, keep data
-python scripts/quickstart.py nuke --yes  # stop and delete local data
+python scripts/quickstart.py status      # containers and health
+python scripts/quickstart.py logs        # follow logs
+python scripts/quickstart.py down        # stop, keep data
+python scripts/quickstart.py nuke --yes  # stop and delete all local data and credentials
 ```
 
-To use Flagsmith Cloud or your own Flagsmith, copy [.env.example](.env.example) to `.env`, set
-`FLAGMESH_FLAGSMITH_API_URL` and `FLAGMESH_FLAGSMITH_API_KEY` (an Organisation API key), and run
-`docker compose up -d --build`. Every setting is explained in `.env.example`.
+<details>
+<summary><b>Use your own Flagsmith (Cloud or self-hosted)</b></summary>
+
+```bash
+cp .env.example .env
+```
+
+Fill in the three required values (each one is explained in [.env.example](.env.example)):
+
+```dotenv
+FLAGMESH_SECRET_KEY=<python -c "import secrets; print(secrets.token_urlsafe(48))">
+POSTGRES_PASSWORD=<any strong password>
+FLAGMESH_FLAGSMITH_API_URL=https://api.flagsmith.com/api/v1   # or your instance's /api/v1
+FLAGMESH_FLAGSMITH_API_KEY=<Organisation API key from Flagsmith, Organisation Settings, API Keys>
+```
+
+Then start it and create the first admin:
+
+```bash
+docker compose up -d --build
+docker compose exec api python -m app.cli bootstrap --workspace acme --name "Acme" --email you@example.com
+docker compose exec api python -m app.cli set-password --email you@example.com
+```
+
+Sign in at http://localhost:3000, open **Features**, and pick flags from your Flagsmith projects.
+
+</details>
+
+<details>
+<summary><b>Troubleshooting</b></summary>
+
+| Problem | Fix |
+| --- | --- |
+| `Docker is not running` | Start Docker Desktop, wait until it says running, run `up` again |
+| A port is already in use | Stop whatever uses 3000, 8080, 8000 or 8025, or change the ports in `deployment/compose/docker-compose.yml` |
+| Sign-in loops back to the login page | Open `localhost`, not `127.0.0.1` |
+| Something looks stale after pulling new code | `docker compose up -d --build --force-recreate api worker migrate frontend` |
+| Start completely fresh | `python scripts/quickstart.py nuke --yes`, then `up` |
 
 </details>
 
