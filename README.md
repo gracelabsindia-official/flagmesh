@@ -16,7 +16,7 @@ Open-source, self-hosted incident response for teams using [Flagsmith](https://w
 ![Version](https://img.shields.io/badge/version-v0.1-informational.svg)
 
 **[▶ Demo video](https://youtu.be/EncPt3MILJk)** &nbsp;·&nbsp;
-**Live demo** (deploying, link coming soon) &nbsp;·&nbsp;
+**[Live demo](https://demo.flagmesh.gracelabs.in)** &nbsp;·&nbsp;
 **[Website](https://flagmesh.gracelabs.in)** &nbsp;·&nbsp;
 **[Join our Slack](https://join.slack.com/t/flagmesh/shared_invite/zt-4inxbjouo-6spPizhjCcOc6oIgDcbjCg)**
 
